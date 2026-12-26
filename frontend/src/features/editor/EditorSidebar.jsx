@@ -11,8 +11,10 @@ import {
   Sparkles,
   SwatchBook,
   Type,
+  Wand2,
 } from 'lucide-react';
 import { Badge, Button, IconButton, Input, Select } from '@/components/ui';
+import { EditorAiPanel } from '@/features/ai/EditorAiPanel';
 import { cn } from '@/utils/cn';
 import { EditorDesignPanel } from './EditorDesignPanel';
 import { EditorLayersPanel } from './EditorLayersPanel';
@@ -35,6 +37,7 @@ const TOOL_TABS = [
   { id: 'themes', label: 'Goals', icon: Compass },
   { id: 'background', label: 'Canvas', icon: Palette },
   { id: 'layers', label: 'Layers', icon: Layers },
+  { id: 'ai', label: 'AI Studio', icon: Wand2 },
 ];
 
 export function EditorSidebar({
@@ -65,6 +68,13 @@ export function EditorSidebar({
   onApplyLayout,
   onSelectTemplate,
   onOpenSaveAsTemplate,
+  boardId,
+  boardTitle,
+  selectedElement,
+  onInsertAiText,
+  onReplaceSelectedAiText,
+  onUpdateBoardMeta,
+  onApplyTemplateById,
   inDrawer = false,
 }) {
   const [customWidth, setCustomWidth] = useState(String(canvasSettings.width));
@@ -509,6 +519,22 @@ export function EditorSidebar({
               onToggleHidden={onToggleHidden}
               onToggleLock={onToggleLock}
               onDeleteElement={onDeleteElement}
+            />
+          )}
+
+          {activePanel === 'ai' && (
+            <EditorAiPanel
+              boardId={boardId}
+              boardTitle={boardTitle}
+              selectedElement={selectedElement}
+              themes={themes}
+              onInsertText={onInsertAiText}
+              onReplaceSelectedText={onReplaceSelectedAiText}
+              onUpdateBoardMeta={onUpdateBoardMeta}
+              onApplyPalette={onApplyPalette}
+              onApplyTypography={onApplyTypography}
+              onApplyLayout={onApplyLayout}
+              onApplyTemplateId={onApplyTemplateById}
             />
           )}
         </div>

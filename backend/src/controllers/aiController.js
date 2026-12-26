@@ -1,11 +1,24 @@
 import { HTTP_STATUS } from '../constants/httpStatus.js';
 import {
+  analyzeImageWithAi,
+  assistTextWithAi,
+  breakdownGoalWithAi,
+  chatWithAi,
+  createSavedPrompt,
+  deleteSavedPrompt,
   generateAffirmationsWithAi,
+  generateBoardContentWithAi,
   generateCaptionsWithAi,
+  generateGoalsWithAi,
   generateImagePromptWithAi,
   getPublicAiStatus,
   getUserAiUsage,
+  listSavedPrompts,
+  organizeBoardWithAi,
+  recommendDesignWithAi,
+  recommendTemplatesWithAi,
   refineGoalWithAi,
+  reviewBoardWithAi,
   suggestScenesWithAi,
   suggestThemesWithAi,
 } from '../services/aiService.js';
@@ -51,6 +64,32 @@ export const refineGoal = asyncHandler(async (req, res) => {
   });
 });
 
+export const generateGoals = asyncHandler(async (req, res) => {
+  const data = await generateGoalsWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Goal suggestions ready',
+    data,
+  });
+});
+
+export const breakdownGoal = asyncHandler(async (req, res) => {
+  const data = await breakdownGoalWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Goal action plan ready',
+    data,
+  });
+});
+
 export const suggestThemes = asyncHandler(async (req, res) => {
   const data = await suggestThemesWithAi(
     req.user._id,
@@ -73,6 +112,32 @@ export const suggestScenes = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     statusCode: HTTP_STATUS.OK,
     message: 'Scene suggestions ready',
+    data,
+  });
+});
+
+export const boardContent = asyncHandler(async (req, res) => {
+  const data = await generateBoardContentWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Board content suggestions ready',
+    data,
+  });
+});
+
+export const textAssist = asyncHandler(async (req, res) => {
+  const data = await assistTextWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Text suggestions ready',
     data,
   });
 });
@@ -112,6 +177,107 @@ export const generateImagePrompt = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     statusCode: HTTP_STATUS.OK,
     message: 'Image prompt ready',
+    data,
+  });
+});
+
+export const analyzeImage = asyncHandler(async (req, res) => {
+  const data = await analyzeImageWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Image analysis ready',
+    data,
+  });
+});
+
+export const recommendDesign = asyncHandler(async (req, res) => {
+  const data = await recommendDesignWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Design recommendations ready',
+    data,
+  });
+});
+
+export const recommendTemplates = asyncHandler(async (req, res) => {
+  const data = await recommendTemplatesWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Template recommendations ready',
+    data,
+  });
+});
+
+export const organizeBoard = asyncHandler(async (req, res) => {
+  const data = await organizeBoardWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Board organization suggestions ready',
+    data,
+  });
+});
+
+export const reviewBoard = asyncHandler(async (req, res) => {
+  const data = await reviewBoardWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Board review ready',
+    data,
+  });
+});
+
+export const chat = asyncHandler(async (req, res) => {
+  const data = await chatWithAi(req.user._id, req.body, createAbortSignalForRequest(req, res));
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Assistant reply ready',
+    data,
+  });
+});
+
+export const getSavedPrompts = asyncHandler(async (req, res) => {
+  const items = await listSavedPrompts(req.user._id);
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Saved prompts retrieved successfully',
+    data: { prompts: items },
+  });
+});
+
+export const savePrompt = asyncHandler(async (req, res) => {
+  const prompt = await createSavedPrompt(req.user._id, req.body);
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.CREATED,
+    message: 'Prompt saved successfully',
+    data: { prompt },
+  });
+});
+
+export const removeSavedPrompt = asyncHandler(async (req, res) => {
+  const data = await deleteSavedPrompt(req.user._id, req.params.promptId);
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Saved prompt deleted',
     data,
   });
 });

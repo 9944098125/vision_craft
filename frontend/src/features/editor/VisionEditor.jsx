@@ -37,6 +37,8 @@ import { Button, ConfirmDialog, Drawer, ErrorState, Modal, Spinner } from '@/com
 import { MediaPickerModal } from '@/features/media/MediaPickerModal';
 import { SaveAsTemplateModal } from '@/features/templates/SaveAsTemplateModal';
 import { createPersonalTemplate } from '@/store/slices/templatesSlice';
+import { getTemplateByIdRequest } from '@/services/templateService';
+import { updateBoardRequest } from '@/services/boardService';
 import { fetchAiStatus } from '@/store/slices/aiSlice';
 import { AIAssistModal } from '@/features/ai/AIAssistModal';
 import { ExportModal } from '@/features/export/ExportModal';
@@ -690,6 +692,58 @@ export function VisionEditor({ boardId }) {
     },
     onSelectTemplate: (template) => setPendingTemplate(template),
     onOpenSaveAsTemplate: () => setSaveTemplateOpen(true),
+    boardId,
+    boardTitle: board?.title || '',
+    selectedElement: selectedElements.length === 1 ? selectedElements[0] : null,
+    onInsertAiText: (text, fontSize = 22) => {
+      if (!text?.trim()) return;
+      dispatch(
+        addElement({
+          type: 'text',
+          width: 420,
+          height: fontSize >= 36 ? 90 : 120,
+          content: { text: text.trim() },
+          styles: {
+            fontFamily: designSettings?.fontFamily || 'Poppins',
+            fontSize,
+            fontWeight: fontSize >= 36 ? 800 : 600,
+            color: '#1C1917',
+            textAlign: 'left',
+          },
+          metadata: { label: text.trim().slice(0, 22), aiGenerated: true },
+        })
+      );
+      notification.success('Inserted AI text onto your canvas. Use Undo anytime.', 'Text added');
+    },
+    onReplaceSelectedAiText: (text) => {
+      const target = selectedElements.length === 1 ? selectedElements[0] : null;
+      if (!target || target.type !== 'text' || !text?.trim()) return;
+      dispatch(
+        updateElement({
+          id: target.id,
+          patch: { content: { text: text.trim() }, metadata: { aiGenerated: true } },
+        })
+      );
+      notification.success('Updated selected text element. Use Undo anytime.', 'Text updated');
+    },
+    onUpdateBoardMeta: async (patch) => {
+      try {
+        await updateBoardRequest(boardId, patch);
+        notification.success('Board details updated.', 'Saved');
+      } catch {
+        notification.error('Could not update board details.', 'Update failed');
+      }
+    },
+    onApplyTemplateById: async (templateId) => {
+      try {
+        const res = await getTemplateByIdRequest(templateId);
+        if (res?.data?.template) {
+          setPendingTemplate(res.data.template);
+        }
+      } catch {
+        notification.error('Could not load the recommended template.', 'Template unavailable');
+      }
+    },
   };
 
   const handleApplyPendingTemplate = (mode) => {

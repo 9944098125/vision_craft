@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Heart, ImageOff, Plus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Heart, ImageOff, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { Badge, Button, IconButton, Input, Modal, Spinner } from '@/components/ui';
+import { analyzeImageRequest } from '@/services/aiService';
 import { getMediaByIdRequest } from '@/services/mediaService';
 import { cn } from '@/utils/cn';
 import { formatBytes, getAssetLabel } from './mediaUtils';
@@ -26,6 +27,9 @@ export function MediaDetailModal({
   const [loadingUsage, setLoadingUsage] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [error, setError] = useState('');
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysis, setAnalysis] = useState(null);
+  const [analysisError, setAnalysisError] = useState('');
 
   useEffect(() => {
     if (!open || !asset) return;
@@ -35,6 +39,8 @@ export function MediaDetailModal({
     setTagInput('');
     setImgFailed(false);
     setError('');
+    setAnalysis(null);
+    setAnalysisError('');
     setUsage(null);
 
     const controller = new AbortController();
@@ -261,6 +267,70 @@ export function MediaDetailModal({
                 {usage.boardCount === 1 ? 'board' : 'boards'} and{' '}
                 <strong>{usage.themeCount}</strong> {usage.themeCount === 1 ? 'goal' : 'goals'}.
               </p>
+            )}
+          </div>
+
+          <div className="space-y-2 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold text-[var(--color-ink)]">AI visual analysis</p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={analyzing}
+                leftIcon={<Sparkles className="h-3.5 w-3.5" />}
+                onClick={async () => {
+                  setAnalyzing(true);
+                  setAnalysisError('');
+                  try {
+                    const res = await analyzeImageRequest({ assetId: asset._id });
+                    setAnalysis(res?.data?.result || null);
+                  } catch (err) {
+                    setAnalysisError(
+                      err?.message || 'Image analysis is unavailable for the current AI model.'
+                    );
+                  } finally {
+                    setAnalyzing(false);
+                  }
+                }}
+              >
+                Analyze
+              </Button>
+            </div>
+            <p className="text-[10px] leading-relaxed text-[var(--color-subtle)]">
+              Sends this image URL to the configured OpenRouter multimodal model only when you click
+              Analyze.
+            </p>
+            {analysisError && (
+              <p role="alert" className="text-[11px] text-[var(--color-danger)]">
+                {analysisError}
+              </p>
+            )}
+            {analysis && (
+              <div className="space-y-2 border-t border-[var(--color-border)] pt-2">
+                <p className="leading-relaxed text-[var(--color-ink-secondary)]">
+                  {analysis.description}
+                </p>
+                {analysis.compatibleThemes?.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {analysis.compatibleThemes.map((t) => (
+                      <Badge key={t} variant="accent" size="sm">
+                        {t}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+                {analysis.dominantColors?.length > 0 && (
+                  <p className="text-[11px] text-[var(--color-muted)]">
+                    <strong>Colors:</strong> {analysis.dominantColors.join(', ')}
+                  </p>
+                )}
+                {analysis.suggestedSection && (
+                  <p className="text-[11px] text-[var(--color-muted)]">
+                    <strong>Suggested section:</strong> {analysis.suggestedSection}
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </form>

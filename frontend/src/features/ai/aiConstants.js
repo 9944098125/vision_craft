@@ -1,18 +1,27 @@
 export const AI_TONE_OPTIONS = Object.freeze([
-  { value: 'minimal', label: 'Minimal' },
   { value: 'motivational', label: 'Motivational' },
   { value: 'confident', label: 'Confident' },
   { value: 'calm', label: 'Calm' },
-  { value: 'aspirational', label: 'Aspirational' },
   { value: 'professional', label: 'Professional' },
+  { value: 'minimal', label: 'Minimal' },
+  { value: 'inspirational', label: 'Inspirational' },
+  { value: 'friendly', label: 'Friendly' },
+  { value: 'ambitious', label: 'Ambitious' },
+  { value: 'aspirational', label: 'Aspirational' },
   { value: 'personal', label: 'Personal' },
 ]);
 
 export const AI_STYLE_OPTIONS = Object.freeze([
   { value: 'photorealistic', label: 'Photorealistic' },
-  { value: 'editorial', label: 'Editorial' },
   { value: 'cinematic', label: 'Cinematic' },
+  { value: 'editorial', label: 'Editorial' },
   { value: 'minimalist', label: 'Minimalist' },
+  { value: 'luxury', label: 'Luxury' },
+  { value: 'dreamlike', label: 'Dreamlike' },
+  { value: 'inspirational', label: 'Inspirational' },
+  { value: 'artistic', label: 'Artistic' },
+  { value: 'vintage', label: 'Vintage' },
+  { value: 'modern', label: 'Modern' },
   { value: 'illustration', label: 'Illustration' },
   { value: 'watercolor', label: 'Watercolor' },
 ]);
@@ -24,6 +33,35 @@ export const AI_ASPECT_RATIO_OPTIONS = Object.freeze([
   { value: '9:16', label: '9:16 Story' },
 ]);
 
+export const AI_REFINE_MODE_OPTIONS = Object.freeze([
+  { value: 'default', label: 'Balanced refinement' },
+  { value: 'specific', label: 'Make more specific' },
+  { value: 'realistic', label: 'Make more realistic' },
+  { value: 'milestones', label: 'Break into milestones' },
+  { value: 'simplify', label: 'Simplify wording' },
+  { value: 'ambitious', label: 'Make more ambitious' },
+  { value: 'alternatives', label: 'Generate alternatives' },
+]);
+
+export const AI_TEXT_ACTION_OPTIONS = Object.freeze([
+  { value: 'generate', label: 'Generate text' },
+  { value: 'rewrite', label: 'Rewrite' },
+  { value: 'improve', label: 'Improve wording' },
+  { value: 'shorten', label: 'Shorten' },
+  { value: 'expand', label: 'Expand' },
+  { value: 'grammar', label: 'Correct grammar' },
+  { value: 'tone', label: 'Change tone' },
+  { value: 'affirmations', label: 'Generate affirmations' },
+  { value: 'motivational', label: 'Motivational statement' },
+  { value: 'goal_statement', label: 'Goal → board statement' },
+  { value: 'heading', label: 'Generate heading' },
+  { value: 'caption', label: 'Generate caption' },
+  { value: 'description', label: 'Generate description' },
+]);
+
+export const AI_PRIVACY_DISCLOSURE =
+  'Only the content you submit here is sent to the configured OpenRouter AI model to generate suggestions. Nothing changes until you accept.';
+
 export const AI_FEATURE_META = Object.freeze({
   refineGoal: {
     title: 'Refine goal with AI',
@@ -31,6 +69,20 @@ export const AI_FEATURE_META = Object.freeze({
       'Turn a rough intention into specific, editable suggestions. Your original goal stays untouched until you accept.',
     submitLabel: 'Refine goal',
     flag: 'goalRefinement',
+  },
+  generateGoals: {
+    title: 'Generate goals with AI',
+    description:
+      'Describe a broad aspiration and get structured, editable goal ideas with milestones, habits, and obstacles.',
+    submitLabel: 'Generate goals',
+    flag: 'goalGeneration',
+  },
+  breakdownGoal: {
+    title: 'Goal action plan',
+    description:
+      'Break an existing goal into milestones, weekly actions, daily habits, and practical workarounds. Timelines are suggestions only.',
+    submitLabel: 'Create action plan',
+    flag: 'goalBreakdown',
   },
   suggestThemes: {
     title: 'Suggest vision themes',
@@ -63,7 +115,7 @@ export const AI_FEATURE_META = Object.freeze({
   generateImagePrompt: {
     title: 'Image prompt assistant',
     description:
-      'Craft a detailed text prompt for external image tools. No images are automatically generated or uploaded.',
+      'Craft detailed text prompts for external image tools. No images are automatically generated or uploaded.',
     submitLabel: 'Create prompt',
     flag: 'imagePromptGeneration',
   },

@@ -17,6 +17,7 @@ import mediaReducer from '@/store/slices/mediaSlice';
 import notificationReducer from '@/store/slices/notificationSlice';
 import themesReducer from '@/store/slices/themesSlice';
 import { AIAssistModal } from '@/features/ai/AIAssistModal';
+import { EditorAiPanel } from '@/features/ai/EditorAiPanel';
 import { AIUnavailableState } from '@/features/ai/AIUnavailableState';
 import { AIUsageIndicator } from '@/features/ai/AIUsageIndicator';
 import { TEXT_PRESETS } from '@/features/editor/editorConstants';
@@ -32,6 +33,7 @@ const ENABLED_STATUS = {
     captionGeneration: true,
     affirmationGeneration: true,
     imagePromptGeneration: true,
+    textAssist: true,
     imageGeneration: false,
   },
   limits: { dailyRequestLimit: 30, maxOutputTokens: 1200 },
@@ -359,5 +361,57 @@ describe('AI UI components & AIAssistModal flows', () => {
       await screen.findByDisplayValue(/warm editorial photograph of a speaker/i)
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /copy prompt/i })).toBeInTheDocument();
+  });
+
+  it('renders EditorAiPanel text assist, applies suggestions via callback, and shows privacy disclosure', async () => {
+    const store = makeStore(ENABLED_STATUS);
+    const onReplaceSelectedText = vi.fn();
+    const onInsertText = vi.fn();
+
+    vi.spyOn(apiClient, 'get').mockImplementation((url) => {
+      if (url.includes('/saved-prompts')) {
+        return Promise.resolve({ data: { success: true, data: { prompts: [] } } });
+      }
+      return Promise.resolve({
+        data: { success: true, data: { usedToday: 2, dailyLimit: 30, remainingToday: 28 } },
+      });
+    });
+    vi.spyOn(apiClient, 'post').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          result: {
+            suggestions: [{ text: 'Move boldly toward clarity.', label: 'Concise' }],
+          },
+        },
+      },
+    });
+
+    render(
+      <Provider store={store}>
+        <EditorAiPanel
+          boardId="60d5ec49f1b2c8b1f8e4e1a1"
+          boardTitle="2027 Vision"
+          selectedElement={{
+            id: 't1',
+            type: 'text',
+            content: { text: 'Be clear and bold' },
+          }}
+          themes={[{ name: 'Career' }]}
+          onReplaceSelectedText={onReplaceSelectedText}
+          onInsertText={onInsertText}
+        />
+      </Provider>
+    );
+
+    expect(screen.getByText(/nothing changes until you accept/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /generate text options/i }));
+    expect(await screen.findByText('Move boldly toward clarity.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /replace selected/i }));
+    expect(onReplaceSelectedText).toHaveBeenCalledWith('Move boldly toward clarity.');
+
+    fireEvent.click(screen.getByRole('button', { name: /^insert$/i }));
+    expect(onInsertText).toHaveBeenCalledWith('Move boldly toward clarity.', 22);
   });
 });

@@ -1,11 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { AlertTriangle, Check, Copy, RefreshCw, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  BookmarkCheck,
+  Check,
+  Copy,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
 import { Badge, Button, Input, Modal, Select, Textarea } from '@/components/ui';
-import { clearAiResult, fetchAiStatus, fetchAiUsage, runAiFeature } from '@/store/slices/aiSlice';
+import {
+  clearAiResult,
+  fetchAiStatus,
+  fetchAiUsage,
+  runAiFeature,
+  saveAiPrompt,
+} from '@/store/slices/aiSlice';
 import {
   AI_ASPECT_RATIO_OPTIONS,
   AI_FEATURE_META,
+  AI_PRIVACY_DISCLOSURE,
+  AI_REFINE_MODE_OPTIONS,
   AI_STYLE_OPTIONS,
   AI_TONE_OPTIONS,
 } from './aiConstants';
@@ -37,15 +52,18 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
   const featureAvailable = enabled && Boolean(features?.[meta.flag]);
 
   const [tone, setTone] = useState(context.tone || 'minimal');
+  const [refineMode, setRefineMode] = useState('default');
   const [style, setStyle] = useState('editorial');
   const [aspectRatio, setAspectRatio] = useState('16:9');
   const [mood, setMood] = useState('');
   const [lighting, setLighting] = useState('');
+  const [variations, setVariations] = useState('1');
   const [aspirations, setAspirations] = useState(context.aspirations || '');
   const [inputText, setInputText] = useState('');
   const [dismissedKeys, setDismissedKeys] = useState([]);
   const [editedGoalFields, setEditedGoalFields] = useState(null);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [savedPromptDone, setSavedPromptDone] = useState(false);
 
   // Sync context & clear stale results when opening modal
   useEffect(() => {
@@ -54,6 +72,9 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
     setDismissedKeys([]);
     setEditedGoalFields(null);
     setCopiedPrompt(false);
+    setSavedPromptDone(false);
+    setRefineMode('default');
+    setVariations('1');
     setTone(context.tone || (feature === 'generateAffirmations' ? 'calm' : 'minimal'));
     setAspirations(context.aspirations || '');
     setInputText(
@@ -86,16 +107,36 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
   const handleGenerate = () => {
     setDismissedKeys([]);
     setCopiedPrompt(false);
+    setSavedPromptDone(false);
     let payload = {};
 
     if (feature === 'refineGoal') {
       payload = {
         goal: (inputText || context.goal || '').trim(),
+        mode: refineMode,
         ...(context.category ? { category: context.category } : {}),
         ...(context.description ? { description: context.description } : {}),
         ...(context.motivation ? { motivation: context.motivation } : {}),
         ...(context.targetYear ? { targetYear: context.targetYear } : {}),
         ...(context.boardId ? { boardId: context.boardId } : {}),
+      };
+    } else if (feature === 'generateGoals') {
+      payload = {
+        aspiration: aspirations.trim(),
+        count: 3,
+        ...(context.category ? { category: context.category } : {}),
+        ...(context.targetYear ? { targetYear: context.targetYear } : {}),
+        ...(context.boardId ? { boardId: context.boardId } : {}),
+      };
+    } else if (feature === 'breakdownGoal') {
+      payload = {
+        goal: (inputText || context.goal || '').trim(),
+        ...(context.category ? { category: context.category } : {}),
+        ...(context.description ? { description: context.description } : {}),
+        ...(context.measurableOutcome ? { measurableOutcome: context.measurableOutcome } : {}),
+        ...(context.targetYear ? { targetYear: context.targetYear } : {}),
+        ...(context.boardId ? { boardId: context.boardId } : {}),
+        ...(context.themeId ? { themeId: context.themeId } : {}),
       };
     } else if (feature === 'suggestThemes') {
       payload = {
@@ -138,6 +179,7 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
         sceneDescription: (inputText || context.sceneDescription || '').trim(),
         style,
         aspectRatio,
+        variations: Number.parseInt(variations, 10) || 1,
         ...(mood.trim() ? { mood: mood.trim() } : {}),
         ...(lighting.trim() ? { lighting: lighting.trim() } : {}),
         ...(context.boardId ? { boardId: context.boardId } : {}),
@@ -154,7 +196,9 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
   };
 
   const canGenerate =
-    feature === 'suggestThemes' ? aspirations.trim().length >= 5 : inputText.trim().length >= 3;
+    feature === 'suggestThemes' || feature === 'generateGoals'
+      ? aspirations.trim().length >= 5
+      : inputText.trim().length >= 3;
 
   const hasResult = Boolean(result && activeFeature === feature);
 
@@ -211,8 +255,12 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
         <AIUnavailableState onClose={onClose} />
       ) : (
         <div className="space-y-4">
+          <p className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 py-2 text-[11px] leading-relaxed text-[var(--color-muted)]">
+            {AI_PRIVACY_DISCLOSURE}
+          </p>
+
           {/* Controls */}
-          {feature === 'suggestThemes' ? (
+          {feature === 'suggestThemes' || feature === 'generateGoals' ? (
             <Textarea
               label="What do you want to focus on this year?"
               rows={3}
@@ -258,6 +306,16 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
                   value={lighting}
                   onChange={(e) => setLighting(e.target.value)}
                 />
+                <Select
+                  label="Variations"
+                  value={variations}
+                  options={[
+                    { value: '1', label: '1 prompt' },
+                    { value: '2', label: '2 variations' },
+                    { value: '3', label: '3 variations' },
+                  ]}
+                  onChange={(e) => setVariations(e.target.value)}
+                />
               </div>
             </div>
           ) : (
@@ -272,6 +330,14 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
               />
+              {feature === 'refineGoal' && (
+                <Select
+                  label="Refinement style"
+                  value={refineMode}
+                  options={AI_REFINE_MODE_OPTIONS}
+                  onChange={(e) => setRefineMode(e.target.value)}
+                />
+              )}
               {(feature === 'generateCaptions' || feature === 'generateAffirmations') && (
                 <Select
                   label="Tone"
@@ -386,6 +452,25 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
                       </ul>
                     </div>
                   )}
+                  {Array.isArray(result.alternatives) && result.alternatives.length > 0 && (
+                    <div className="space-y-1.5 text-xs">
+                      <p className="font-semibold text-[var(--color-ink)]">Alternatives</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {result.alternatives.map((alt) => (
+                          <button
+                            key={alt}
+                            type="button"
+                            onClick={() =>
+                              setEditedGoalFields((prev) => ({ ...prev, refinedGoal: alt }))
+                            }
+                            className="cursor-pointer rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] text-[var(--color-ink)] hover:border-[var(--color-accent)]"
+                          >
+                            {alt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="flex flex-wrap justify-end gap-2 pt-2">
                     <Button
                       type="button"
@@ -412,6 +497,166 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
                       Apply suggestions
                     </Button>
                   </div>
+                </div>
+              )}
+
+              {/* Goal Generator */}
+              {feature === 'generateGoals' && (
+                <div className="space-y-3">
+                  {result.visionSummary && (
+                    <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3 text-xs leading-relaxed text-[var(--color-ink-secondary)]">
+                      <p className="mb-1 font-bold text-[var(--color-ink)]">Vision summary</p>
+                      {result.visionSummary}
+                    </div>
+                  )}
+                  {(result.goals || []).map((g, idx) => {
+                    const key = `gen-goal-${idx}`;
+                    if (dismissedKeys.includes(key)) return null;
+                    return (
+                      <AISuggestionCard
+                        key={key}
+                        title={g.category}
+                        badgeLabel={`Priority: ${g.priority}`}
+                        text={g.title}
+                        meta={`${g.description}${g.reasonOrOutcome ? ` · Outcome: ${g.reasonOrOutcome}` : ''}${g.timeframe ? ` · ${g.timeframe}` : ''}`}
+                        editable={false}
+                        acceptLabel="Add goal"
+                        onDismiss={() => setDismissedKeys((prev) => [...prev, key])}
+                        onAccept={() => {
+                          onAccept?.(g);
+                          setDismissedKeys((prev) => [...prev, key]);
+                        }}
+                      >
+                        {(g.milestones?.length > 0 || g.habits?.length > 0) && (
+                          <div className="mt-2 grid gap-2 text-[11px] text-[var(--color-muted)] sm:grid-cols-2">
+                            {g.milestones?.length > 0 && (
+                              <div>
+                                <p className="font-semibold text-[var(--color-ink)]">Milestones</p>
+                                <ul>
+                                  {g.milestones.map((m) => (
+                                    <li key={m}>&bull; {m}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            {g.habits?.length > 0 && (
+                              <div>
+                                <p className="font-semibold text-[var(--color-ink)]">Habits</p>
+                                <ul>
+                                  {g.habits.map((h) => (
+                                    <li key={h}>&bull; {h}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </AISuggestionCard>
+                    );
+                  })}
+                  {result.followUpQuestions?.length > 0 && (
+                    <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-xs">
+                      <p className="mb-1 font-semibold text-[var(--color-ink)]">
+                        Questions to clarify further
+                      </p>
+                      <ul className="space-y-1 text-[var(--color-muted)]">
+                        {result.followUpQuestions.map((q) => (
+                          <li key={q}>&bull; {q}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Goal Breakdown */}
+              {feature === 'breakdownGoal' && result.mainObjective && (
+                <div className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-canvas)]/70 p-4 text-xs">
+                  <p className="text-sm font-bold text-[var(--color-ink)]">
+                    {result.mainObjective}
+                  </p>
+                  <p className="text-[11px] text-[var(--color-subtle)]">
+                    Suggested timelines and actions only — adjust freely to match your pace.
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {result.milestones?.length > 0 && (
+                      <div>
+                        <p className="mb-1 font-semibold text-[var(--color-ink)]">Milestones</p>
+                        <ul className="space-y-1 text-[var(--color-muted)]">
+                          {result.milestones.map((m) => (
+                            <li key={m}>&bull; {m}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {result.weeklyActions?.length > 0 && (
+                      <div>
+                        <p className="mb-1 font-semibold text-[var(--color-ink)]">Weekly actions</p>
+                        <ul className="space-y-1 text-[var(--color-muted)]">
+                          {result.weeklyActions.map((w) => (
+                            <li key={w}>&bull; {w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {result.dailyHabits?.length > 0 && (
+                      <div>
+                        <p className="mb-1 font-semibold text-[var(--color-ink)]">Daily habits</p>
+                        <ul className="space-y-1 text-[var(--color-muted)]">
+                          {result.dailyHabits.map((h) => (
+                            <li key={h}>&bull; {h}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {result.progressIndicators?.length > 0 && (
+                      <div>
+                        <p className="mb-1 font-semibold text-[var(--color-ink)]">
+                          Progress indicators
+                        </p>
+                        <ul className="space-y-1 text-[var(--color-muted)]">
+                          {result.progressIndicators.map((p) => (
+                            <li key={p}>&bull; {p}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {result.obstacles?.length > 0 && (
+                      <div>
+                        <p className="mb-1 font-semibold text-[var(--color-ink)]">
+                          Likely obstacles
+                        </p>
+                        <ul className="space-y-1 text-[var(--color-muted)]">
+                          {result.obstacles.map((o) => (
+                            <li key={o}>&bull; {o}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {result.solutions?.length > 0 && (
+                      <div>
+                        <p className="mb-1 font-semibold text-[var(--color-ink)]">Solutions</p>
+                        <ul className="space-y-1 text-[var(--color-muted)]">
+                          {result.solutions.map((s) => (
+                            <li key={s}>&bull; {s}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                  {onAccept && (
+                    <div className="flex justify-end pt-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        leftIcon={<Check className="h-3.5 w-3.5" />}
+                        onClick={() => onAccept(result)}
+                      >
+                        Append plan to goal notes
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -521,7 +766,54 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
                       {result.styleNotes}
                     </p>
                   )}
-                  <div className="flex justify-end gap-2">
+                  {Array.isArray(result.variations) && result.variations.length > 0 && (
+                    <div className="space-y-2 border-t border-[var(--color-border)] pt-2">
+                      <p className="text-xs font-semibold text-[var(--color-ink)]">Variations</p>
+                      {result.variations.map((v, i) => (
+                        <div
+                          key={`${v.title}-${i}`}
+                          className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-2.5 text-xs"
+                        >
+                          <p className="font-semibold text-[var(--color-ink)]">{v.title}</p>
+                          <p className="mt-1 text-[var(--color-muted)]">{v.prompt}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={savedPromptDone}
+                      leftIcon={
+                        savedPromptDone ? (
+                          <BookmarkCheck className="h-3.5 w-3.5" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5" />
+                        )
+                      }
+                      onClick={async () => {
+                        const el = document.getElementById('ai-generated-image-prompt');
+                        const text = el?.value || result.prompt;
+                        const res = await dispatch(
+                          saveAiPrompt({
+                            sceneDescription: inputText.trim(),
+                            prompt: text,
+                            negativePrompt: result.negativePrompt || '',
+                            styleNotes: result.styleNotes || '',
+                            style,
+                            aspectRatio: result.aspectRatio || aspectRatio,
+                            ...(context.boardId ? { boardId: context.boardId } : {}),
+                          })
+                        );
+                        if (res.meta.requestStatus === 'fulfilled') {
+                          setSavedPromptDone(true);
+                        }
+                      }}
+                    >
+                      {savedPromptDone ? 'Saved' : 'Save prompt'}
+                    </Button>
                     <Button
                       type="button"
                       variant="primary"

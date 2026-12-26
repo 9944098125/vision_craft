@@ -135,6 +135,7 @@ describe('AI Integration, Provider Abstraction, Limits & Security (Prompt 11)', 
     });
     assert.equal(missingModel.integrations.aiTextConfigured, false);
 
+    setAiProviderForTests({ enabled: false, configured: false });
     const statusRes = await request(app).get('/api/v1/ai/status');
     assert.equal(statusRes.status, 200);
     assert.equal(statusRes.body.data.enabled, false);
@@ -454,7 +455,7 @@ describe('AI Integration, Provider Abstraction, Limits & Security (Prompt 11)', 
       }))
     );
     let saw429 = false;
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 14; i += 1) {
       const r = await request(rateLimitedApp)
         .post('/api/v1/ai/generate-captions')
         .set('Authorization', `Bearer ${tokenB}`)
@@ -462,6 +463,285 @@ describe('AI Integration, Provider Abstraction, Limits & Security (Prompt 11)', 
       if (r.status === 429) saw429 = true;
     }
     assert.equal(saw429, true);
+  });
+
+  it('supports extended AI features, allowlist filtering, owner isolation, and saved prompts CRUD', async () => {
+    const boardRes = await request(app)
+      .post('/api/v1/boards')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ title: '2027 Studio Vision', targetYear: 2027 });
+    assert.equal(boardRes.status, 201);
+    const boardIdA = boardRes.body.data.board._id;
+
+    // Goals generation
+    setAiProviderForTests(
+      makeMockProvider(async () => ({
+        provider: 'openrouter',
+        model: 'nvidia/nemotron-3.5-super-vl:free',
+        usage: { inputTokens: 20, outputTokens: 40, totalTokens: 60 },
+        data: {
+          visionSummary: 'Focused growth across career and health.',
+          followUpQuestions: ['What matters most in Q1?'],
+          goals: [
+            {
+              title: 'Run a half marathon',
+              category: 'Health/Fitness',
+              description: 'Build aerobic endurance.',
+              reasonOrOutcome: 'Finish feeling strong.',
+              timeframe: 'By October 2027',
+              priority: 'high',
+              milestones: ['Run 5K', 'Run 10K'],
+              actionSteps: ['Train 3x weekly'],
+              habits: ['Morning stretch'],
+              progressIndicators: ['Weekly mileage'],
+              obstacles: ['Busy weeks'],
+              solutions: ['Schedule shorter runs'],
+            },
+          ],
+        },
+      }))
+    );
+    const genGoals = await request(app)
+      .post('/api/v1/ai/generate-goals')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ aspiration: 'Improve health and energy', count: 1, boardId: boardIdA });
+    assert.equal(genGoals.status, 200);
+    assert.equal(genGoals.body.data.result.goals[0].category, 'Health/Fitness');
+
+    // Design recommendations strictly drop unknown/invented IDs
+    setAiProviderForTests(
+      makeMockProvider(async () => ({
+        provider: 'openrouter',
+        model: 'nvidia/nemotron-3.5-super-vl:free',
+        usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
+        data: {
+          paletteIds: ['sage-earth', 'fake-invented-palette'],
+          typographyIds: ['editorial-classic', 'not-real-font'],
+          layoutIds: ['balanced-grid', 'made-up-layout'],
+          rationale: 'Calm organic direction.',
+        },
+      }))
+    );
+    const recDesign = await request(app)
+      .post('/api/v1/ai/recommend-design')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ boardId: boardIdA, mood: 'calm' });
+    assert.equal(recDesign.status, 200);
+    assert.deepEqual(
+      recDesign.body.data.result.palettes.map((p) => p.id),
+      ['sage-earth']
+    );
+    assert.deepEqual(
+      recDesign.body.data.result.typography.map((t) => t.id),
+      ['editorial-classic']
+    );
+    assert.deepEqual(
+      recDesign.body.data.result.layouts.map((l) => l.id),
+      ['balanced-grid']
+    );
+
+    // Template recommendations strictly drop fabricated template IDs
+    setAiProviderForTests(
+      makeMockProvider(async () => ({
+        provider: 'openrouter',
+        model: 'nvidia/nemotron-3.5-super-vl:free',
+        usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
+        data: {
+          recommendations: [
+            { templateId: 'sys-minimalist-vision', reason: 'Clean starting point.' },
+            { templateId: 'does-not-exist-999', reason: 'Should be filtered out.' },
+          ],
+        },
+      }))
+    );
+    const recTpl = await request(app)
+      .post('/api/v1/ai/recommend-templates')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ boardId: boardIdA });
+    assert.equal(recTpl.status, 200);
+    assert.equal(recTpl.body.data.result.recommendations.length, 1);
+    assert.equal(recTpl.body.data.result.recommendations[0].templateId, 'sys-minimalist-vision');
+
+    // Text assistant + board review + organize + chat + breakdown
+    setAiProviderForTests(
+      makeMockProvider(async () => ({
+        provider: 'openrouter',
+        model: 'nvidia/nemotron-3.5-super-vl:free',
+        usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
+        data: {
+          suggestions: [{ text: 'Steady steps create big chapters.', label: 'Calm' }],
+          mainObjective: 'Finish strong',
+          milestones: ['Week 4 check'],
+          weeklyActions: ['Three runs'],
+          dailyHabits: ['Stretch 10m'],
+          progressIndicators: ['Pace'],
+          suggestedDeadlines: ['Q2'],
+          obstacles: ['Fatigue'],
+          solutions: ['Rest days'],
+          summary: 'Clear foundation.',
+          clarityNotes: ['Focused title'],
+          alignmentNotes: ['Matches 2027'],
+          consistencyNotes: ['Consistent tone'],
+          visualOrganization: ['Group by theme'],
+          missingElements: ['Add anchor quote'],
+          redundancies: [],
+          nextSteps: ['Add hero image'],
+          sections: [{ name: 'Wellness', suggestedItems: ['Run'], placementNote: 'Top right' }],
+          duplicatesOrSimilar: [],
+          missingCategories: ['Travel'],
+          hierarchySuggestions: ['Larger title'],
+          clutterTips: ['Leave whitespace'],
+          titles: ['2027 Calm Growth'],
+          descriptions: ['A focused vision board.'],
+          statements: ['Build quietly.'],
+          affirmations: ['I stay consistent.'],
+          visualThemes: ['Warm neutral'],
+          keywords: ['calm', 'focus'],
+          visualDirection: 'Soft editorial tones.',
+          reply: 'Try adding a travel anchor card.',
+          insertableText: 'Choose clarity over noise.',
+        },
+      }))
+    );
+
+    const textRes = await request(app)
+      .post('/api/v1/ai/text-assist')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ action: 'improve', text: 'Keep going every day', tone: 'calm', boardId: boardIdA });
+    assert.equal(textRes.status, 200);
+    assert.equal(textRes.body.data.result.suggestions.length, 1);
+
+    const contentMock = makeMockProvider(async () => ({
+      provider: 'openrouter',
+      model: 'nvidia/nemotron-3.5-super-vl:free',
+      usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
+      data: {
+        titles: ['2027 Calm Growth'],
+        descriptions: ['A focused vision board.'],
+        statements: ['Build quietly.'],
+        affirmations: ['I stay consistent.'],
+        visualThemes: ['Warm neutral'],
+        sections: ['Wellness', 'Career'],
+        keywords: ['calm', 'focus'],
+        visualDirection: 'Soft editorial tones.',
+      },
+    }));
+    setAiProviderForTests(contentMock);
+    const contentRes = await request(app)
+      .post('/api/v1/ai/board-content')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ boardId: boardIdA, tone: 'inspirational' });
+    assert.equal(contentRes.status, 200);
+    assert.ok(contentRes.body.data.result.titles.length > 0);
+
+    setAiProviderForTests(
+      makeMockProvider(async () => ({
+        provider: 'openrouter',
+        model: 'nvidia/nemotron-3.5-super-vl:free',
+        usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
+        data: {
+          suggestions: [{ text: 'Steady steps create big chapters.', label: 'Calm' }],
+          mainObjective: 'Finish strong',
+          milestones: ['Week 4 check'],
+          weeklyActions: ['Three runs'],
+          dailyHabits: ['Stretch 10m'],
+          progressIndicators: ['Pace'],
+          suggestedDeadlines: ['Q2'],
+          obstacles: ['Fatigue'],
+          solutions: ['Rest days'],
+          summary: 'Clear foundation.',
+          clarityNotes: ['Focused title'],
+          alignmentNotes: ['Matches 2027'],
+          consistencyNotes: ['Consistent tone'],
+          visualOrganization: ['Group by theme'],
+          missingElements: ['Add anchor quote'],
+          redundancies: [],
+          nextSteps: ['Add hero image'],
+          sections: [{ name: 'Wellness', suggestedItems: ['Run'], placementNote: 'Top right' }],
+          duplicatesOrSimilar: [],
+          missingCategories: ['Travel'],
+          hierarchySuggestions: ['Larger title'],
+          clutterTips: ['Leave whitespace'],
+          reply: 'Try adding a travel anchor card.',
+          insertableText: 'Choose clarity over noise.',
+        },
+      }))
+    );
+
+    const breakdownRes = await request(app)
+      .post('/api/v1/ai/breakdown-goal')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ goal: 'Run a half marathon', boardId: boardIdA });
+    assert.equal(breakdownRes.status, 200);
+    assert.equal(breakdownRes.body.data.result.milestones[0], 'Week 4 check');
+
+    const organizeRes = await request(app)
+      .post('/api/v1/ai/organize-board')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ boardId: boardIdA });
+    assert.equal(organizeRes.status, 200);
+
+    const reviewRes = await request(app)
+      .post('/api/v1/ai/review-board')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ boardId: boardIdA });
+    assert.equal(reviewRes.status, 200);
+
+    setAiProviderForTests(
+      makeMockProvider(async () => ({
+        provider: 'openrouter',
+        model: 'nvidia/nemotron-3.5-super-vl:free',
+        usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
+        data: {
+          reply: 'Try adding a travel anchor card.',
+          suggestions: ['Add a clear hero photo'],
+          insertableText: 'Choose clarity over noise.',
+        },
+      }))
+    );
+    const chatRes = await request(app)
+      .post('/api/v1/ai/chat')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ boardId: boardIdA, message: 'How can I improve my board?' });
+    assert.equal(chatRes.status, 200);
+    assert.equal(chatRes.body.data.result.insertableText, 'Choose clarity over noise.');
+
+    // Strict user isolation: userB cannot inspect or chat about userA's board
+    const crossUserReview = await request(app)
+      .post('/api/v1/ai/review-board')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ boardId: boardIdA });
+    assert.equal(crossUserReview.status, 404);
+
+    // Saved prompts CRUD + owner isolation
+    const saveRes = await request(app)
+      .post('/api/v1/ai/saved-prompts')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        sceneDescription: 'Calm coastal desk at sunrise',
+        prompt: 'Minimalist wooden desk facing ocean sunrise, soft warm light',
+        style: 'editorial',
+        aspectRatio: '16:9',
+        boardId: boardIdA,
+      });
+    assert.equal(saveRes.status, 201);
+    const savedId = saveRes.body.data.prompt._id;
+
+    const listA = await request(app)
+      .get('/api/v1/ai/saved-prompts')
+      .set('Authorization', `Bearer ${tokenA}`);
+    assert.equal(listA.status, 200);
+    assert.equal(listA.body.data.prompts.length, 1);
+
+    const deleteByB = await request(app)
+      .delete(`/api/v1/ai/saved-prompts/${savedId}`)
+      .set('Authorization', `Bearer ${tokenB}`);
+    assert.equal(deleteByB.status, 404);
+
+    const deleteByA = await request(app)
+      .delete(`/api/v1/ai/saved-prompts/${savedId}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    assert.equal(deleteByA.status, 200);
   });
 
   it('provider adapter parses fenced JSON, maps HTTP 401/402/429 safely, and never leaks keys', async () => {
@@ -504,6 +784,7 @@ describe('AI Integration, Provider Abstraction, Limits & Security (Prompt 11)', 
     for (const [httpCode, expectedCode] of [
       [401, 'AI_AUTH_ERROR'],
       [402, 'AI_QUOTA_EXHAUSTED'],
+      [404, 'AI_MODEL_UNAVAILABLE'],
       [429, 'AI_PROVIDER_RATE_LIMIT'],
     ]) {
       const failProvider = createTextAiProvider({

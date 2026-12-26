@@ -532,14 +532,31 @@ export function VisionDiscoveryPage() {
                   later.
                 </p>
               </div>
-              <Button
-                type="button"
-                variant="primary"
-                leftIcon={<Plus className="h-4 w-4" />}
-                onClick={() => openNewGoalForCategory(selectedCategories[0])}
-              >
-                Add goal
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  leftIcon={<Sparkles className="h-4 w-4" />}
+                  onClick={() =>
+                    setAiModal({
+                      open: true,
+                      feature: 'generateGoals',
+                      context: { boardId, targetYear },
+                      draftId: null,
+                    })
+                  }
+                >
+                  Generate goals
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  leftIcon={<Plus className="h-4 w-4" />}
+                  onClick={() => openNewGoalForCategory(selectedCategories[0])}
+                >
+                  Add goal
+                </Button>
+              </div>
             </div>
 
             {selectedCategories.length > 0 && (
@@ -598,6 +615,27 @@ export function VisionDiscoveryPage() {
                               </div>
                             </div>
                             <div className="flex shrink-0 items-center gap-1">
+                              <IconButton
+                                label={`Action plan for ${goal.name}`}
+                                size="sm"
+                                onClick={() =>
+                                  setAiModal({
+                                    open: true,
+                                    feature: 'breakdownGoal',
+                                    context: {
+                                      goal: goal.name,
+                                      category: goal.category,
+                                      description: goal.goalDescription,
+                                      measurableOutcome: goal.measurableOutcome,
+                                      targetYear: goal.targetYear || targetYear,
+                                      boardId,
+                                    },
+                                    draftId: goal.clientId,
+                                  })
+                                }
+                              >
+                                <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" aria-hidden="true" />
+                              </IconButton>
                               <IconButton
                                 label={`Edit ${goal.name}`}
                                 size="sm"
@@ -871,7 +909,48 @@ export function VisionDiscoveryPage() {
           context={aiModal.context}
           onClose={() => setAiModal({ open: false, feature: null, context: {}, draftId: null })}
           onAccept={(accepted) => {
-            if (aiModal.feature === 'suggestThemes' && accepted?.category) {
+            if (aiModal.feature === 'generateGoals' && accepted?.title) {
+              const cat = accepted.category || 'Personal Growth';
+              const key = cat.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+              setSelectedCategories((prev) =>
+                prev.some((c) => c.key === key) ? prev : [...prev, { key, category: cat, customName: '' }]
+              );
+              const clientId = `draft-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+              setDrafts((prev) => [
+                ...prev,
+                {
+                  clientId,
+                  _id: null,
+                  name: accepted.title,
+                  goal: accepted.title,
+                  category: cat,
+                  customCategoryName: '',
+                  goalDescription: accepted.description || '',
+                  measurableOutcome: accepted.reasonOrOutcome || '',
+                  priority: accepted.priority || 'medium',
+                  status: 'draft',
+                  targetYear,
+                },
+              ]);
+              notification.success(`Added "${accepted.title}" to your goals.`, 'Goal added');
+            } else if (aiModal.feature === 'breakdownGoal' && aiModal.draftId && accepted?.milestones) {
+              const summary = [
+                accepted.milestones?.length ? `Milestones: ${accepted.milestones.join('; ')}` : '',
+                accepted.weeklyActions?.length ? `Weekly: ${accepted.weeklyActions.join('; ')}` : '',
+                accepted.dailyHabits?.length ? `Habits: ${accepted.dailyHabits.join('; ')}` : '',
+              ]
+                .filter(Boolean)
+                .join('\n');
+              setDrafts((prev) =>
+                prev.map((d) =>
+                  d.clientId === aiModal.draftId
+                    ? { ...d, goalDescription: [d.goalDescription, summary].filter(Boolean).join('\n\n') }
+                    : d
+                )
+              );
+              setAiModal({ open: false, feature: null, context: {}, draftId: null });
+              notification.success('Appended action plan to goal notes.', 'Plan added');
+            } else if (aiModal.feature === 'suggestThemes' && accepted?.category) {
               const key =
                 accepted.category === 'Custom'
                   ? `custom-${(accepted.customCategoryName || 'custom').toLowerCase().replace(/\s+/g, '-')}`

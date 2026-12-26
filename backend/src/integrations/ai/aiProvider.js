@@ -36,6 +36,7 @@ export function getAiProviderStatus(config = env) {
     configured,
     keyPresent: Boolean(resolved.apiKey),
     model: configured ? resolved.model : null,
+    supportsVision: Boolean(configured && config.AI_IMAGE_ANALYSIS_ENABLED !== false),
   };
 }
 
@@ -94,6 +95,14 @@ function mapProviderHttpError(status, provider) {
       'AI_QUOTA_EXHAUSTED'
     );
   }
+  if (status === 404) {
+    return new ApiError(
+      HTTP_STATUS.SERVICE_UNAVAILABLE,
+      `The configured AI model is unavailable on ${provider}. Please verify the model name.`,
+      [],
+      'AI_MODEL_UNAVAILABLE'
+    );
+  }
   if (status === 408 || status === 504) {
     return new ApiError(
       HTTP_STATUS.GATEWAY_TIMEOUT || 504,
@@ -111,8 +120,8 @@ function mapProviderHttpError(status, provider) {
 }
 
 /**
- * Provider-independent text AI adapter.
- * Uses OpenAI-compatible Chat Completions over native fetch (works for both OpenRouter and OpenAI).
+ * Provider-independent text & multimodal AI adapter.
+ * Uses OpenAI-compatible Chat Completions over native fetch (works for OpenRouter and OpenAI).
  */
 export function createTextAiProvider({ config = env, fetchImpl = globalThis.fetch } = {}) {
   const status = getAiProviderStatus(config);
@@ -122,13 +131,33 @@ export function createTextAiProvider({ config = env, fetchImpl = globalThis.fetc
 
   return {
     ...status,
-    async generateStructuredJson({ systemPrompt, userPayload, signal, temperature = 0.6 }) {
+    async generateStructuredJson({
+      systemPrompt,
+      userPayload,
+      images = [],
+      signal,
+      temperature = 0.6,
+      maxTokens,
+    }) {
       if (!status.enabled || !status.configured) {
         throw new ApiError(
           HTTP_STATUS.SERVICE_UNAVAILABLE,
           'AI assistance is currently disabled or not configured.',
           [],
           'AI_DISABLED'
+        );
+      }
+
+      const validImages = Array.isArray(images)
+        ? images.filter((img) => typeof img?.url === 'string' && /^https:\/\//i.test(img.url))
+        : [];
+
+      if (validImages.length > 0 && !status.supportsVision) {
+        throw new ApiError(
+          HTTP_STATUS.SERVICE_UNAVAILABLE,
+          'AI image analysis is disabled or not supported by the current configuration.',
+          [],
+          'AI_VISION_UNSUPPORTED'
         );
       }
 
@@ -157,22 +186,65 @@ export function createTextAiProvider({ config = env, fetchImpl = globalThis.fetc
         headers['X-Title'] = 'VisionCraft';
       }
 
-      try {
-        const response = await fetchImpl(`${resolved.baseUrl}/chat/completions`, {
+      const userContent =
+        validImages.length > 0
+          ? [
+              { type: 'text', text: JSON.stringify(userPayload) },
+              ...validImages.map((img) => ({
+                type: 'image_url',
+                image_url: { url: img.url, detail: 'low' },
+              })),
+            ]
+          : JSON.stringify(userPayload);
+
+      const safeMaxTokens = maxTokens
+        ? Math.min(maxOutputTokens, Math.max(100, Number(maxTokens) || maxOutputTokens))
+        : maxOutputTokens;
+
+      const sendRequest = async (includeResponseFormat) => {
+        const payload = {
+          model: resolved.model,
+          temperature,
+          max_tokens: safeMaxTokens,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userContent },
+          ],
+        };
+        if (includeResponseFormat) {
+          payload.response_format = { type: 'json_object' };
+        }
+        return fetchImpl(`${resolved.baseUrl}/chat/completions`, {
           method: 'POST',
           headers,
           signal: controller.signal,
-          body: JSON.stringify({
-            model: resolved.model,
-            temperature,
-            max_tokens: maxOutputTokens,
-            response_format: { type: 'json_object' },
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: JSON.stringify(userPayload) },
-            ],
-          }),
+          body: JSON.stringify(payload),
         });
+      };
+
+      try {
+        let response = await sendRequest(true);
+
+        if (response.status === 400) {
+          const errorText = await response.text().catch(() => '');
+          const lowered = errorText.toLowerCase();
+          if (
+            validImages.length > 0 &&
+            (lowered.includes('image') || lowered.includes('vision') || lowered.includes('multimodal'))
+          ) {
+            throw new ApiError(
+              HTTP_STATUS.BAD_REQUEST,
+              'The configured AI model does not support image analysis.',
+              [],
+              'AI_VISION_UNSUPPORTED'
+            );
+          }
+          if (lowered.includes('response_format') || lowered.includes('json_object')) {
+            response = await sendRequest(false);
+          } else {
+            throw mapProviderHttpError(response.status, resolved.provider);
+          }
+        }
 
         if (!response.ok) {
           throw mapProviderHttpError(response.status, resolved.provider);

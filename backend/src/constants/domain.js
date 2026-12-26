@@ -61,13 +61,23 @@ export const SHARE_PERMISSIONS = Object.freeze(['read-only']);
 export const AI_USAGE_STATUSES = Object.freeze(['success', 'failed', 'rate_limited', 'cancelled']);
 export const AI_OPERATIONS = Object.freeze([
   'goal_suggestions',
+  'goal_generation',
   'goal_refinement',
+  'goal_breakdown',
   'theme_suggestions',
   'scene_description',
   'scene_suggestions',
+  'board_content',
+  'text_assist',
   'caption_generation',
   'affirmation_generation',
   'image_prompt_generation',
+  'image_analysis',
+  'design_recommendations',
+  'template_recommendations',
+  'board_organization',
+  'board_review',
+  'chat_assistant',
   'discovery_prompts',
   'image_generation',
 ]);
@@ -78,7 +88,10 @@ export const AI_TONES = Object.freeze([
   'confident',
   'calm',
   'aspirational',
+  'inspirational',
   'professional',
+  'friendly',
+  'ambitious',
   'personal',
 ]);
 
@@ -87,8 +100,40 @@ export const AI_VISUAL_STYLES = Object.freeze([
   'editorial',
   'cinematic',
   'minimalist',
+  'luxury',
+  'dreamlike',
+  'inspirational',
+  'artistic',
+  'vintage',
+  'modern',
   'illustration',
   'watercolor',
+]);
+
+export const AI_REFINE_MODES = Object.freeze([
+  'default',
+  'specific',
+  'realistic',
+  'milestones',
+  'simplify',
+  'ambitious',
+  'alternatives',
+]);
+
+export const AI_TEXT_ACTIONS = Object.freeze([
+  'generate',
+  'rewrite',
+  'improve',
+  'shorten',
+  'expand',
+  'grammar',
+  'tone',
+  'affirmations',
+  'motivational',
+  'goal_statement',
+  'heading',
+  'caption',
+  'description',
 ]);
 
 export const AI_ASPECT_RATIOS = Object.freeze(['1:1', '4:5', '16:9', '9:16']);

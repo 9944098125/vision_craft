@@ -601,36 +601,57 @@ VisionCraft’s AI assistance is **optional and disabled by default** (`AI_ENABL
 | Variable                           | Default                        | Purpose                                                    |
 | ---------------------------------- | ------------------------------ | ---------------------------------------------------------- |
 | `AI_ENABLED`                       | `false`                        | Master toggle for AI generation endpoints                  |
-| `AI_PROVIDER`                      | `openrouter`                   | `openrouter`, `openai`, or `custom`                        |
+| `AI_PROVIDER`                      | `openrouter`                   | `openrouter` (primary) or `openai`                         |
 | `OPEN_ROUTER_API_KEY`              | optional                       | OpenRouter API key (backend-only)                          |
-| `OPENROUTER_MODEL`                 | optional                       | Model slug required when `AI_ENABLED=true` with OpenRouter |
+| `OPENROUTER_MODEL`                 | optional                       | Model slug required when `AI_ENABLED=true` with OpenRouter (e.g. `nvidia/nemotron-3.5-super-vl:free`) |
 | `OPENROUTER_BASE_URL`              | `https://openrouter.ai/api/v1` | OpenRouter base URL                                        |
-| `OPENAI_API_KEY`                   | optional                       | OpenAI API key (if `AI_PROVIDER=openai`)                   |
-| `OPENAI_MODEL`                     | optional                       | OpenAI model slug (if `AI_PROVIDER=openai`)                |
+| `AI_IMAGE_ANALYSIS_ENABLED`        | `true`                         | Enables multimodal image analysis when model supports image input |
+| `OPENAI_API_KEY`                   | optional                       | OpenAI API key (only if `AI_PROVIDER=openai`)              |
+| `OPENAI_MODEL`                     | optional                       | OpenAI model slug (only if `AI_PROVIDER=openai`)           |
 | `AI_MAX_REQUESTS_PER_USER_PER_DAY` | `30`                           | Daily UTC request cap per user (`429` with `resetAt`)      |
 | `AI_MAX_OUTPUT_TOKENS`             | `1200`                         | Max tokens requested per completion                        |
 | `AI_REQUEST_TIMEOUT_MS`            | `30000`                        | Upstream provider timeout in milliseconds                  |
 
 ### AI Endpoints (`/api/v1/ai`)
 
-| Method | Endpoint                 | Auth                  | Description                                                                                                                           |
-| ------ | ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/status`                | Public                | Safe feature flags & configured limits (never leaks keys/billing/errors)                                                              |
-| `GET`  | `/usage`                 | Bearer                | Authenticated user's today count, daily limit, UTC `resetAt`, token totals, and recent metadata                                       |
-| `POST` | `/refine-goal`           | Bearer (rate-limited) | Refine a rough goal into editable description, outcome, timeframe, motivation, and action steps                                       |
-| `POST` | `/suggest-themes`        | Bearer (rate-limited) | Recommend life chapters strictly from VisionCraft's 12-category allowlist                                                             |
-| `POST` | `/suggest-scenes`        | Bearer (rate-limited) | Generate 3 vivid, photographable visual scene concepts                                                                                |
-| `POST` | `/generate-captions`     | Bearer (rate-limited) | Generate 4 concise tone-matched captions (`minimal`, `motivational`, `confident`, `calm`, `aspirational`, `professional`, `personal`) |
-| `POST` | `/generate-affirmations` | Bearer (rate-limited) | Generate 4 grounded, present-tense affirmations                                                                                       |
-| `POST` | `/generate-image-prompt` | Bearer (rate-limited) | Build an editable text-to-image prompt with style & aspect ratio controls (`1:1`, `4:5`, `16:9`, `9:16`)                              |
+| Method   | Endpoint                    | Auth                  | Description                                                                                             |
+| -------- | --------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/status`                   | Public                | Safe feature flags & configured limits (never leaks keys/billing/errors)                                |
+| `GET`    | `/usage`                    | Bearer                | Authenticated user's today count, daily limit, UTC `resetAt`, token totals, and recent metadata         |
+| `GET`    | `/saved-prompts`            | Bearer                | List authenticated user's saved AI image prompts                                                        |
+| `POST`   | `/saved-prompts`            | Bearer                | Save a generated image prompt to MongoDB (owner-scoped)                                                 |
+| `DELETE` | `/saved-prompts/:promptId`  | Bearer                | Delete an owned saved prompt                                                                            |
+| `POST`   | `/refine-goal`              | Bearer (rate-limited) | Refine a rough goal (`default`, `specific`, `realistic`, `milestones`, `simplify`, `ambitious`, `alternatives`) |
+| `POST`   | `/generate-goals`           | Bearer (rate-limited) | Convert aspirations into structured goals with milestones, habits, obstacles, and follow-up questions   |
+| `POST`   | `/breakdown-goal`           | Bearer (rate-limited) | Break a goal into milestones, weekly actions, daily habits, indicators, obstacles, and solutions        |
+| `POST`   | `/suggest-themes`           | Bearer (rate-limited) | Recommend life chapters strictly from VisionCraft's 12-category allowlist                               |
+| `POST`   | `/suggest-scenes`           | Bearer (rate-limited) | Generate 3 vivid, photographable visual scene concepts                                                  |
+| `POST`   | `/board-content`            | Bearer (rate-limited) | Generate board titles, descriptions, AI-original statements, affirmations, keywords, visual direction   |
+| `POST`   | `/text-assist`              | Bearer (rate-limited) | Editor text assistant (13 actions: generate, rewrite, improve, shorten, expand, grammar, tone, etc.)    |
+| `POST`   | `/generate-captions`        | Bearer (rate-limited) | Generate 4 concise tone-matched captions                                                                |
+| `POST`   | `/generate-affirmations`    | Bearer (rate-limited) | Generate 4 grounded, present-tense affirmations                                                         |
+| `POST`   | `/generate-image-prompt`    | Bearer (rate-limited) | Build editable text-to-image prompts (1–3 variations) with style & aspect ratio controls                |
+| `POST`   | `/analyze-image`            | Bearer (rate-limited) | Analyze an owned `MediaAsset` via multimodal model (explicit user action only)                          |
+| `POST`   | `/recommend-design`         | Bearer (rate-limited) | Recommend real supported color palettes, typography pairings, and layout presets (allowlist-filtered)   |
+| `POST`   | `/recommend-templates`      | Bearer (rate-limited) | Match goals to real system or personal templates (allowlist-filtered)                                   |
+| `POST`   | `/organize-board`           | Bearer (rate-limited) | Suggest sections, groupings, duplicates, missing categories, hierarchy, and clutter reduction tips      |
+| `POST`   | `/review-board`             | Bearer (rate-limited) | Provide constructive clarity, alignment, consistency, and layout feedback                               |
+| `POST`   | `/chat`                     | Bearer (rate-limited) | Board-context read-only AI assistant (bounded history; never modifies boards automatically)             |
+
+### Production Deployment (Railway + Vercel)
+
+- Configure AI **exclusively on Railway** (`AI_ENABLED=true`, `AI_PROVIDER=openrouter`, `OPEN_ROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL=https://openrouter.ai/api/v1`, optional `AI_IMAGE_ANALYSIS_ENABLED=true`, `AI_MAX_REQUESTS_PER_USER_PER_DAY=30`).
+- **Never** add `OPEN_ROUTER_API_KEY` or `OPENAI_API_KEY` to Vercel or any `VITE_*` variable.
+- Redeploy Railway after modifying backend environment variables.
+- Image generation remains disabled (`IMAGE_GEN_ENABLED=false`) until a separate image-generation provider is configured (`IMAGE_GEN_PROVIDER`, `IMAGE_GEN_API_KEY`, `IMAGE_GEN_MODEL`).
 
 ### Privacy, Safety & Cost Controls
 
 - User inputs are sent as strictly JSON-delimited untrusted data separate from system instructions (`backend/src/services/aiPrompts.js`).
 - All provider responses are strictly validated with Zod (`backend/src/validators/aiSchemas.js`) and stripped of HTML tags before returning.
 - `AIUsage` tracks token counts, model, status, latency, and safe error codes **without** storing full private user prompts or generated personal content.
-- Short-lived per-user response caching (5 min), per-user rate limiting (10 req/min), concurrency cap (2 in-flight), and daily quota checks prevent accidental spend.
-- Every accepted suggestion in Discovery or the Editor routes through existing state/Redux actions (`updateElement` preserves undo/redo, autosave, and revision history).
+- Short-lived per-user response caching (5 min), per-user rate limiting (12 req/min), concurrency cap (2 in-flight), and daily quota checks prevent accidental spend.
+- Every accepted suggestion in Discovery or the Editor routes through existing state/Redux actions (`updateElement` / `addElement` preserves undo/redo, autosave, and revision history).
 
 ### Testing With Mocked Provider (No Billable Calls)
 

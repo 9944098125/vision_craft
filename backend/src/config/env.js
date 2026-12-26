@@ -85,6 +85,13 @@ const envSchema = z.object({
   AI_MAX_REQUESTS_PER_USER_PER_DAY: z.coerce.number().int().min(1).max(500).default(30),
   AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(100).max(4000).default(1200),
   AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
+  AI_IMAGE_ANALYSIS_ENABLED: z.preprocess((value) => {
+    if (value === undefined || value === '') return true;
+    if (typeof value === 'boolean') return value;
+    const normalized = String(value).trim().toLowerCase();
+    if (normalized === 'false' || normalized === '0') return false;
+    return true;
+  }, z.boolean().default(true)),
 
   IMAGE_GEN_ENABLED: booleanString,
   IMAGE_GEN_PROVIDER: optionalString,

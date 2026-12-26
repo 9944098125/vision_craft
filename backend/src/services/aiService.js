@@ -1,24 +1,53 @@
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
+import {
+  SUPPORTED_COLOR_PALETTES,
+  SUPPORTED_LAYOUT_IDS,
+  SUPPORTED_LAYOUT_PRESETS,
+  SUPPORTED_PALETTE_IDS,
+  SUPPORTED_TYPOGRAPHY_IDS,
+  SUPPORTED_TYPOGRAPHY_PAIRINGS,
+} from '../constants/designOptions.js';
 import { HTTP_STATUS } from '../constants/httpStatus.js';
+import { SYSTEM_TEMPLATES } from '../constants/systemTemplates.js';
 import { createTextAiProvider, getAiProviderStatus } from '../integrations/ai/aiProvider.js';
 import { getImageProviderStatus } from '../integrations/ai/imageProvider.js';
-import { AIUsage } from '../models/AIUsage.js';
+import { AIUsage, MediaAsset, SavedPrompt, Template, VisionBoard, VisionTheme } from '../models/index.js';
 import { ApiError } from '../utils/apiError.js';
 import {
   affirmationGenerationOutputSchema,
+  boardContentOutputSchema,
+  boardOrganizationOutputSchema,
+  boardReviewOutputSchema,
   captionGenerationOutputSchema,
+  chatOutputSchema,
+  designRecommendationsOutputSchema,
+  generateGoalsOutputSchema,
+  goalBreakdownOutputSchema,
   goalRefinementOutputSchema,
+  imageAnalysisOutputSchema,
   imagePromptOutputSchema,
   sceneSuggestionsOutputSchema,
+  templateRecommendationsOutputSchema,
+  textAssistOutputSchema,
   themeSuggestionsOutputSchema,
 } from '../validators/aiSchemas.js';
 import {
   buildAffirmationGenerationPrompt,
+  buildBoardContentPrompt,
+  buildBoardOrganizationPrompt,
+  buildBoardReviewPrompt,
   buildCaptionGenerationPrompt,
+  buildChatAssistantPrompt,
+  buildDesignRecommendationPrompt,
+  buildGoalBreakdownPrompt,
+  buildGoalGenerationPrompt,
   buildGoalRefinementPrompt,
+  buildImageAnalysisPrompt,
   buildImagePromptBuilder,
   buildSceneSuggestionsPrompt,
+  buildTemplateRecommendationPrompt,
+  buildTextAssistPrompt,
   buildThemeSuggestionsPrompt,
 } from './aiPrompts.js';
 
@@ -31,9 +60,6 @@ const inFlightCounts = new Map();
 
 let testProviderOverride = null;
 
-/**
- * Allows automated tests to inject a deterministic mocked provider without making live API calls.
- */
 export function setAiProviderForTests(providerOrNull) {
   testProviderOverride = providerOrNull;
   responseCache.clear();
@@ -55,9 +81,6 @@ function getUtcDayBounds(now = new Date()) {
   return { start, nextReset };
 }
 
-/**
- * Strips any accidental HTML tags from model output strings so rendered text stays safe.
- */
 function sanitizeStringsDeep(value) {
   if (typeof value === 'string') {
     return value.replace(/<[^>]*>/g, '').trim();
@@ -102,28 +125,167 @@ function setCachedValue(key, value) {
   responseCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
 }
 
-/**
- * Public safe AI availability flags. Never exposes API keys, billing info, or internal errors.
- */
+async function loadOwnedBoardSummary(userId, boardId, { required = false } = {}) {
+  if (!boardId) {
+    if (required) {
+      throw new ApiError(HTTP_STATUS.BAD_REQUEST, 'A valid boardId is required.');
+    }
+    return null;
+  }
+
+  const board = await VisionBoard.findOne({
+    _id: boardId,
+    owner: userId,
+    status: { $ne: 'deleted' },
+  })
+    .select('title description targetYear designSettings canvasSettings elements')
+    .lean();
+
+  if (!board) {
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, 'Vision board not found.', [], 'BOARD_NOT_FOUND');
+  }
+
+  const themes = await VisionTheme.find({
+    board: board._id,
+    owner: userId,
+    status: { $ne: 'archived' },
+  })
+    .select('name category goal measurableOutcome caption affirmation priority')
+    .sort({ position: 1 })
+    .limit(20)
+    .lean();
+
+  const categories = [...new Set(themes.map((t) => t.category).filter(Boolean))];
+  const goals = themes
+    .map((t) => (t.name || t.goal || '').slice(0, 120))
+    .filter(Boolean)
+    .slice(0, 20);
+
+  const elements = (board.elements || []).slice(0, 40).map((el) => ({
+    type: el.type,
+    label: (el.metadata?.label || '').slice(0, 60),
+    text: el.type === 'text' ? (el.content?.text || '').slice(0, 120) : undefined,
+    caption: (el.content?.caption || '').slice(0, 100) || undefined,
+    hidden: Boolean(el.hidden),
+    positionBucket: el.y < (board.canvasSettings?.height || 800) / 2 ? 'upper' : 'lower',
+  }));
+
+  const textSnippets = elements
+    .filter((el) => el.type === 'text' && el.text)
+    .map((el) => el.text)
+    .slice(0, 20);
+
+  return {
+    title: (board.title || '').slice(0, 120),
+    description: (board.description || '').slice(0, 280),
+    targetYear: board.targetYear || 2027,
+    canvasSize: {
+      width: board.canvasSettings?.width || 1280,
+      height: board.canvasSettings?.height || 800,
+    },
+    currentPaletteId: board.designSettings?.paletteId || null,
+    elementCount: (board.elements || []).length,
+    imageCount: (board.elements || []).filter((e) => e.type === 'image').length,
+    textCount: (board.elements || []).filter((e) => e.type === 'text').length,
+    categories,
+    goals,
+    textSnippets,
+    elements,
+  };
+}
+
+async function loadOwnedMediaAsset(userId, assetId) {
+  const asset = await MediaAsset.findOne({ _id: assetId, owner: userId })
+    .select('displayName originalName secureUrl thumbnailUrl mimeType format dimensions')
+    .lean();
+
+  if (!asset) {
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, 'Media asset not found.', [], 'MEDIA_NOT_FOUND');
+  }
+
+  const imageUrl = asset.thumbnailUrl || asset.secureUrl;
+  if (!imageUrl || !/^https:\/\//i.test(imageUrl)) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      'This image does not have a secure HTTPS URL suitable for analysis.',
+      [],
+      'MEDIA_URL_UNSUPPORTED'
+    );
+  }
+
+  return {
+    id: String(asset._id),
+    displayName: asset.displayName || asset.originalName || 'Image',
+    originalName: asset.originalName || '',
+    imageUrl,
+    mimeType: asset.mimeType || 'image/jpeg',
+    dimensions: asset.dimensions || null,
+  };
+}
+
+async function loadAvailableTemplates(userId) {
+  const systemList = SYSTEM_TEMPLATES.map((tpl) => ({
+    id: tpl.id,
+    name: tpl.name,
+    category: tpl.category,
+    description: tpl.description || '',
+    tags: tpl.tags || [],
+    isSystem: true,
+  }));
+
+  const personalDocs = await Template.find({ owner: userId, isActive: true })
+    .select('name category description tags')
+    .limit(20)
+    .lean();
+
+  const personalList = personalDocs.map((tpl) => ({
+    id: String(tpl._id),
+    name: tpl.name,
+    category: tpl.category,
+    description: tpl.description || '',
+    tags: tpl.tags || [],
+    isSystem: false,
+  }));
+
+  return [...systemList, ...personalList];
+}
+
 export function getPublicAiStatus() {
   const textStatus = testProviderOverride
     ? {
         enabled: Boolean(testProviderOverride.enabled),
         configured: Boolean(testProviderOverride.configured),
+        provider: testProviderOverride.provider || 'mock',
+        supportsVision:
+          testProviderOverride.supportsVision !== undefined
+            ? Boolean(testProviderOverride.supportsVision)
+            : Boolean(testProviderOverride.enabled && testProviderOverride.configured),
       }
     : getAiProviderStatus();
   const imageStatus = getImageProviderStatus();
   const available = Boolean(textStatus.enabled && textStatus.configured);
+  const visionAvailable = Boolean(available && textStatus.supportsVision);
 
   return {
     enabled: available,
+    provider: available ? textStatus.provider || env.AI_PROVIDER : env.AI_PROVIDER,
     features: {
       goalRefinement: available,
+      goalGeneration: available,
+      goalBreakdown: available,
       themeSuggestions: available,
       sceneSuggestions: available,
+      boardContent: available,
+      textAssist: available,
       captionGeneration: available,
       affirmationGeneration: available,
       imagePromptGeneration: available,
+      imageAnalysis: visionAvailable,
+      designRecommendations: available,
+      templateRecommendations: available,
+      boardOrganization: available,
+      boardReview: available,
+      chatAssistant: available,
       imageGeneration: Boolean(imageStatus.enabled && imageStatus.configured),
     },
     limits: {
@@ -133,9 +295,6 @@ export function getPublicAiStatus() {
   };
 }
 
-/**
- * Returns owner-scoped AI usage summary for the authenticated user.
- */
 export async function getUserAiUsage(userId) {
   const { start, nextReset } = getUtcDayBounds();
   const limit = env.AI_MAX_REQUESTS_PER_USER_PER_DAY;
@@ -211,7 +370,7 @@ async function recordUsage({
       },
     });
   } catch {
-    // Never fail the user response solely because usage telemetry write failed
+    // Telemetry write failures must not break user responses
   }
 }
 
@@ -220,8 +379,10 @@ async function runAiGeneration({
   operation,
   prompt,
   outputSchema,
+  images = [],
   boardId = null,
   cachePayload = null,
+  transformResult = null,
   signal,
 }) {
   const status = getPublicAiStatus();
@@ -234,7 +395,6 @@ async function runAiGeneration({
     );
   }
 
-  // Check daily per-user quota BEFORE invoking the provider
   const { start, nextReset } = getUtcDayBounds();
   const dailyLimit = env.AI_MAX_REQUESTS_PER_USER_PER_DAY;
   const usedToday = await AIUsage.countDocuments({
@@ -259,7 +419,6 @@ async function runAiGeneration({
     );
   }
 
-  // Return short-lived cached result for identical requests to prevent wasted spend
   const cacheKey = cachePayload ? buildCacheKey(userId, operation, cachePayload) : null;
   if (cacheKey) {
     const cached = getCachedValue(cacheKey);
@@ -277,7 +436,6 @@ async function runAiGeneration({
     }
   }
 
-  // Per-user concurrency guard
   const activeCount = inFlightCounts.get(String(userId)) || 0;
   if (activeCount >= MAX_CONCURRENT_PER_USER) {
     throw new ApiError(
@@ -296,6 +454,7 @@ async function runAiGeneration({
     const result = await provider.generateStructuredJson({
       systemPrompt: prompt.systemPrompt,
       userPayload: prompt.userPayload,
+      images,
       signal,
     });
 
@@ -323,6 +482,8 @@ async function runAiGeneration({
       );
     }
 
+    const finalResult = transformResult ? transformResult(parsed.data) : parsed.data;
+
     const latencyMs = Date.now() - startedAt;
     await recordUsage({
       userId,
@@ -336,7 +497,7 @@ async function runAiGeneration({
     });
 
     const payload = {
-      result: parsed.data,
+      result: finalResult,
       isAiGenerated: true,
       model: result?.model || null,
       tokensUsed: result?.usage?.totalTokens || 0,
@@ -388,6 +549,30 @@ export function refineGoalWithAi(userId, input, signal) {
   });
 }
 
+export function generateGoalsWithAi(userId, input, signal) {
+  return runAiGeneration({
+    userId,
+    operation: 'goal_generation',
+    prompt: buildGoalGenerationPrompt(input),
+    outputSchema: generateGoalsOutputSchema,
+    boardId: input.boardId || null,
+    cachePayload: input,
+    signal,
+  });
+}
+
+export function breakdownGoalWithAi(userId, input, signal) {
+  return runAiGeneration({
+    userId,
+    operation: 'goal_breakdown',
+    prompt: buildGoalBreakdownPrompt(input),
+    outputSchema: goalBreakdownOutputSchema,
+    boardId: input.boardId || null,
+    cachePayload: input,
+    signal,
+  });
+}
+
 export function suggestThemesWithAi(userId, input, signal) {
   return runAiGeneration({
     userId,
@@ -408,6 +593,32 @@ export function suggestScenesWithAi(userId, input, signal) {
     outputSchema: sceneSuggestionsOutputSchema,
     boardId: input.boardId || null,
     cachePayload: input,
+    signal,
+  });
+}
+
+export async function generateBoardContentWithAi(userId, input, signal) {
+  const boardContext = await loadOwnedBoardSummary(userId, input.boardId);
+  return runAiGeneration({
+    userId,
+    operation: 'board_content',
+    prompt: buildBoardContentPrompt(input, boardContext),
+    outputSchema: boardContentOutputSchema,
+    boardId: input.boardId || null,
+    cachePayload: { input, goals: boardContext?.goals || [] },
+    signal,
+  });
+}
+
+export async function assistTextWithAi(userId, input, signal) {
+  const boardContext = await loadOwnedBoardSummary(userId, input.boardId);
+  return runAiGeneration({
+    userId,
+    operation: 'text_assist',
+    prompt: buildTextAssistPrompt(input, boardContext),
+    outputSchema: textAssistOutputSchema,
+    boardId: input.boardId || null,
+    cachePayload: { input, title: boardContext?.title || '' },
     signal,
   });
 }
@@ -446,4 +657,186 @@ export function generateImagePromptWithAi(userId, input, signal) {
     cachePayload: input,
     signal,
   });
+}
+
+export async function analyzeImageWithAi(userId, input, signal) {
+  const status = getPublicAiStatus();
+  if (!status.features.imageAnalysis) {
+    throw new ApiError(
+      HTTP_STATUS.SERVICE_UNAVAILABLE,
+      'AI image analysis is disabled or not supported by the current AI configuration.',
+      [],
+      'AI_VISION_UNSUPPORTED'
+    );
+  }
+  const asset = await loadOwnedMediaAsset(userId, input.assetId);
+  return runAiGeneration({
+    userId,
+    operation: 'image_analysis',
+    prompt: buildImageAnalysisPrompt(asset),
+    outputSchema: imageAnalysisOutputSchema,
+    images: [{ url: asset.imageUrl, mimeType: asset.mimeType }],
+    boardId: input.boardId || null,
+    cachePayload: { assetId: asset.id },
+    signal,
+  });
+}
+
+export async function recommendDesignWithAi(userId, input, signal) {
+  const boardContext = await loadOwnedBoardSummary(userId, input.boardId);
+  return runAiGeneration({
+    userId,
+    operation: 'design_recommendations',
+    prompt: buildDesignRecommendationPrompt(input, boardContext),
+    outputSchema: designRecommendationsOutputSchema,
+    boardId: input.boardId || null,
+    cachePayload: { input, goals: boardContext?.goals || [] },
+    transformResult(data) {
+      const paletteSet = new Set(SUPPORTED_PALETTE_IDS);
+      const typographySet = new Set(SUPPORTED_TYPOGRAPHY_IDS);
+      const layoutSet = new Set(SUPPORTED_LAYOUT_IDS);
+
+      const palettes = [...new Set(data.paletteIds.filter((id) => paletteSet.has(id)))].map((id) =>
+        SUPPORTED_COLOR_PALETTES.find((p) => p.id === id)
+      );
+      const typography = [
+        ...new Set(data.typographyIds.filter((id) => typographySet.has(id))),
+      ].map((id) => SUPPORTED_TYPOGRAPHY_PAIRINGS.find((t) => t.id === id));
+      const layouts = [...new Set(data.layoutIds.filter((id) => layoutSet.has(id)))].map((id) =>
+        SUPPORTED_LAYOUT_PRESETS.find((l) => l.id === id)
+      );
+
+      return {
+        palettes: palettes.filter(Boolean),
+        typography: typography.filter(Boolean),
+        layouts: layouts.filter(Boolean),
+        rationale: data.rationale,
+        imageStyle: data.imageStyle,
+        sections: data.sections,
+        hierarchyTips: data.hierarchyTips,
+      };
+    },
+    signal,
+  });
+}
+
+export async function recommendTemplatesWithAi(userId, input, signal) {
+  const [boardContext, availableTemplates] = await Promise.all([
+    loadOwnedBoardSummary(userId, input.boardId),
+    loadAvailableTemplates(userId),
+  ]);
+  const templateById = new Map(availableTemplates.map((t) => [t.id, t]));
+
+  return runAiGeneration({
+    userId,
+    operation: 'template_recommendations',
+    prompt: buildTemplateRecommendationPrompt(input, boardContext, availableTemplates),
+    outputSchema: templateRecommendationsOutputSchema,
+    boardId: input.boardId || null,
+    cachePayload: { input, goals: boardContext?.goals || [] },
+    transformResult(data) {
+      const seen = new Set();
+      const recommendations = [];
+      for (const item of data.recommendations) {
+        if (!templateById.has(item.templateId) || seen.has(item.templateId)) continue;
+        seen.add(item.templateId);
+        const tpl = templateById.get(item.templateId);
+        recommendations.push({
+          templateId: tpl.id,
+          name: tpl.name,
+          category: tpl.category,
+          description: tpl.description,
+          isSystem: tpl.isSystem,
+          reason: item.reason,
+        });
+      }
+      return { recommendations };
+    },
+    signal,
+  });
+}
+
+export async function organizeBoardWithAi(userId, input, signal) {
+  const boardContext = await loadOwnedBoardSummary(userId, input.boardId, { required: true });
+  return runAiGeneration({
+    userId,
+    operation: 'board_organization',
+    prompt: buildBoardOrganizationPrompt(boardContext),
+    outputSchema: boardOrganizationOutputSchema,
+    boardId: input.boardId,
+    cachePayload: {
+      boardId: input.boardId,
+      count: boardContext.elementCount,
+      goals: boardContext.goals,
+    },
+    signal,
+  });
+}
+
+export async function reviewBoardWithAi(userId, input, signal) {
+  const boardContext = await loadOwnedBoardSummary(userId, input.boardId, { required: true });
+  return runAiGeneration({
+    userId,
+    operation: 'board_review',
+    prompt: buildBoardReviewPrompt(boardContext),
+    outputSchema: boardReviewOutputSchema,
+    boardId: input.boardId,
+    cachePayload: {
+      boardId: input.boardId,
+      count: boardContext.elementCount,
+      goals: boardContext.goals,
+    },
+    signal,
+  });
+}
+
+export async function chatWithAi(userId, input, signal) {
+  const boardContext = await loadOwnedBoardSummary(userId, input.boardId);
+  return runAiGeneration({
+    userId,
+    operation: 'chat_assistant',
+    prompt: buildChatAssistantPrompt(input, boardContext),
+    outputSchema: chatOutputSchema,
+    boardId: input.boardId || null,
+    cachePayload: null,
+    signal,
+  });
+}
+
+export async function listSavedPrompts(userId) {
+  return SavedPrompt.find({ owner: userId }).sort({ createdAt: -1 }).limit(50).lean();
+}
+
+export async function createSavedPrompt(userId, input) {
+  if (input.boardId) {
+    const owned = await VisionBoard.exists({
+      _id: input.boardId,
+      owner: userId,
+      status: { $ne: 'deleted' },
+    });
+    if (!owned) {
+      throw new ApiError(HTTP_STATUS.NOT_FOUND, 'Vision board not found.', [], 'BOARD_NOT_FOUND');
+    }
+  }
+  const doc = await SavedPrompt.create({
+    owner: userId,
+    boardId: input.boardId || null,
+    themeId: input.themeId || null,
+    sceneDescription: input.sceneDescription,
+    prompt: input.prompt,
+    negativePrompt: input.negativePrompt || '',
+    styleNotes: input.styleNotes || '',
+    style: input.style || 'editorial',
+    aspectRatio: input.aspectRatio || '16:9',
+    tags: input.tags || [],
+  });
+  return doc.toJSON();
+}
+
+export async function deleteSavedPrompt(userId, promptId) {
+  const deleted = await SavedPrompt.findOneAndDelete({ _id: promptId, owner: userId }).lean();
+  if (!deleted) {
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, 'Saved prompt not found.', [], 'PROMPT_NOT_FOUND');
+  }
+  return { deletedId: String(deleted._id) };
 }

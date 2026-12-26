@@ -1,23 +1,46 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import {
+  analyzeImageRequest,
+  boardContentRequest,
+  breakdownGoalRequest,
+  chatAssistantRequest,
+  deleteSavedPromptRequest,
   generateAffirmationsRequest,
   generateCaptionsRequest,
+  generateGoalsRequest,
   generateImagePromptRequest,
   getAiStatusRequest,
   getAiUsageRequest,
+  listSavedPromptsRequest,
+  organizeBoardRequest,
+  recommendDesignRequest,
+  recommendTemplatesRequest,
   refineGoalRequest,
+  reviewBoardRequest,
+  savePromptRequest,
   suggestScenesRequest,
   suggestThemesRequest,
+  textAssistRequest,
 } from '@/services/aiService';
 import { clearSession, logoutAllDevices, logoutUser } from './authSlice';
 
 const FEATURE_REQUESTERS = Object.freeze({
   refineGoal: refineGoalRequest,
+  generateGoals: generateGoalsRequest,
+  breakdownGoal: breakdownGoalRequest,
   suggestThemes: suggestThemesRequest,
   suggestScenes: suggestScenesRequest,
+  boardContent: boardContentRequest,
+  textAssist: textAssistRequest,
   generateCaptions: generateCaptionsRequest,
   generateAffirmations: generateAffirmationsRequest,
   generateImagePrompt: generateImagePromptRequest,
+  analyzeImage: analyzeImageRequest,
+  recommendDesign: recommendDesignRequest,
+  recommendTemplates: recommendTemplatesRequest,
+  organizeBoard: organizeBoardRequest,
+  reviewBoard: reviewBoardRequest,
+  chat: chatAssistantRequest,
 });
 
 function serializeAiError(error, fallback) {
@@ -53,6 +76,42 @@ export const fetchAiUsage = createAsyncThunk(
   }
 );
 
+export const fetchSavedPrompts = createAsyncThunk(
+  'ai/fetchSavedPrompts',
+  async (_, { rejectWithValue, signal }) => {
+    try {
+      const response = await listSavedPromptsRequest(signal);
+      return response.data?.prompts || [];
+    } catch (error) {
+      return rejectWithValue(serializeAiError(error, 'Could not load saved prompts.'));
+    }
+  }
+);
+
+export const saveAiPrompt = createAsyncThunk(
+  'ai/savePrompt',
+  async (payload, { rejectWithValue }) => {
+    try {
+      const response = await savePromptRequest(payload);
+      return response.data?.prompt;
+    } catch (error) {
+      return rejectWithValue(serializeAiError(error, 'Could not save prompt.'));
+    }
+  }
+);
+
+export const deleteSavedPrompt = createAsyncThunk(
+  'ai/deleteSavedPrompt',
+  async (promptId, { rejectWithValue }) => {
+    try {
+      const response = await deleteSavedPromptRequest(promptId);
+      return response.data?.deletedId || promptId;
+    } catch (error) {
+      return rejectWithValue(serializeAiError(error, 'Could not delete prompt.'));
+    }
+  }
+);
+
 export const runAiFeature = createAsyncThunk(
   'ai/runFeature',
   async ({ feature, payload }, { rejectWithValue, signal }) => {
@@ -71,11 +130,21 @@ export const runAiFeature = createAsyncThunk(
 
 const DEFAULT_FEATURES = {
   goalRefinement: false,
+  goalGeneration: false,
+  goalBreakdown: false,
   themeSuggestions: false,
   sceneSuggestions: false,
+  boardContent: false,
+  textAssist: false,
   captionGeneration: false,
   affirmationGeneration: false,
   imagePromptGeneration: false,
+  imageAnalysis: false,
+  designRecommendations: false,
+  templateRecommendations: false,
+  boardOrganization: false,
+  boardReview: false,
+  chatAssistant: false,
   imageGeneration: false,
 };
 
@@ -86,6 +155,7 @@ const initialState = {
   features: { ...DEFAULT_FEATURES },
   limits: { dailyRequestLimit: 30, maxOutputTokens: 1200 },
   usage: null,
+  savedPrompts: [],
   generating: false,
   activeFeature: null,
   activeRequestId: null,
@@ -140,6 +210,17 @@ const aiSlice = createSlice({
       })
       .addCase(fetchAiUsage.fulfilled, (state, action) => {
         state.usage = action.payload;
+      })
+      .addCase(fetchSavedPrompts.fulfilled, (state, action) => {
+        state.savedPrompts = action.payload;
+      })
+      .addCase(saveAiPrompt.fulfilled, (state, action) => {
+        if (action.payload) {
+          state.savedPrompts = [action.payload, ...state.savedPrompts];
+        }
+      })
+      .addCase(deleteSavedPrompt.fulfilled, (state, action) => {
+        state.savedPrompts = state.savedPrompts.filter((p) => p._id !== action.payload);
       })
       .addCase(runAiFeature.pending, (state, action) => {
         state.generating = true;
