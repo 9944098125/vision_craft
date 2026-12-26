@@ -266,7 +266,7 @@ export const resendVerification = asyncHandler(async (req, res) => {
     ? 'Email address is already verified'
     : result.delivered
       ? 'Verification email sent. Please check your inbox and spam folder.'
-      : result.reason === 'smtp_timeout'
+      : result.reason === 'smtp_timeout' || result.reason === 'email_timeout'
         ? 'Verification email timed out reaching the mail server. Please try again later.'
         : result.reason === 'not_configured'
           ? 'Email delivery is not configured on this server.'

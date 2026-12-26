@@ -14,6 +14,28 @@ function isSmtpConfigured() {
   );
 }
 
+function isBrevoConfigured() {
+  return Boolean(
+    env.EMAIL_PROVIDER_ENABLED &&
+    env.EMAIL_PROVIDER === 'brevo' &&
+    env.BREVO_API_KEY &&
+    (env.EMAIL_FROM || env.SMTP_USER)
+  );
+}
+
+function isEmailProviderConfigured() {
+  return isBrevoConfigured() || isSmtpConfigured();
+}
+
+export function parseEmailSender(rawFrom) {
+  const value = String(rawFrom || '').trim();
+  const match = value.match(/^(.+?)\s*<([^<>]+)>$/);
+  if (match) {
+    return { name: match[1].trim().replace(/^["']|["']$/g, ''), email: match[2].trim() };
+  }
+  return { name: 'VisionCraft', email: value };
+}
+
 function getTransporter() {
   if (!isSmtpConfigured()) return null;
   if (!cachedTransporter) {
@@ -46,8 +68,45 @@ function buildEmailHtml({ heading, body, ctaLabel, ctaUrl, footer }) {
   </div>`;
 }
 
+async function sendViaBrevo({ from, to, subject, text, html, fetchImpl = globalThis.fetch }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetchImpl('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'api-key': env.BREVO_API_KEY,
+      },
+      body: JSON.stringify({
+        sender: parseEmailSender(from),
+        to: [{ email: to }],
+        subject,
+        textContent: text,
+        htmlContent: html,
+      }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      const error = new Error(
+        `Brevo API returned HTTP ${response.status}${errText ? `: ${errText.slice(0, 200)}` : ''}`
+      );
+      error.code = `BREVO_HTTP_${response.status}`;
+      throw error;
+    }
+
+    const data = await response.json().catch(() => ({}));
+    return { messageId: data?.messageId || null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function deliverEmail({ to, subject, text, html, devToken }) {
-  if (env.isTest || !isSmtpConfigured()) {
+  if (env.isTest || !isEmailProviderConfigured()) {
     return {
       delivered: false,
       reason: 'not_configured',
@@ -55,8 +114,35 @@ async function deliverEmail({ to, subject, text, html, devToken }) {
     };
   }
 
-  const transporter = getTransporter();
   const from = env.EMAIL_FROM || `VisionCraft <${env.SMTP_USER}>`;
+
+  if (isBrevoConfigured()) {
+    try {
+      const info = await sendViaBrevo({ from, to, subject, text, html });
+      logger.info('Email sent successfully via Brevo', {
+        to,
+        subject,
+        messageId: info.messageId,
+      });
+      return { delivered: true };
+    } catch (error) {
+      const isTimeout =
+        error?.name === 'AbortError' || /timeout|timed out/i.test(error?.message || '');
+      logger.error('Failed to send email via Brevo', {
+        to,
+        subject,
+        code: error?.code || (isTimeout ? 'ETIMEDOUT' : 'BREVO_ERROR'),
+        message: error.message,
+      });
+      return {
+        delivered: false,
+        reason: isTimeout ? 'email_timeout' : 'email_error',
+        ...(env.isDevelopment && !env.isProduction && devToken ? { devToken } : {}),
+      };
+    }
+  }
+
+  const transporter = getTransporter();
 
   try {
     const info = await Promise.race([
@@ -87,7 +173,7 @@ export function getEmailProviderStatus() {
   return {
     enabled: env.EMAIL_PROVIDER_ENABLED,
     provider: env.EMAIL_PROVIDER,
-    configured: isSmtpConfigured(),
+    configured: isEmailProviderConfigured(),
   };
 }
 

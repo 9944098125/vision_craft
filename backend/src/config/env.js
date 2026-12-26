@@ -51,8 +51,9 @@ const envSchema = z.object({
   EMAIL_PROVIDER_ENABLED: booleanString,
   EMAIL_PROVIDER: z.preprocess(
     emptyToUndefined,
-    z.enum(['smtp', 'resend', 'none']).default('none')
+    z.enum(['smtp', 'brevo', 'resend', 'none']).default('none')
   ),
+  BREVO_API_KEY: optionalString,
   SMTP_HOST: optionalString,
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
   SMTP_SECURE: booleanString,

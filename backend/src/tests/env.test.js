@@ -135,4 +135,21 @@ describe('Environment configuration validation', () => {
       true
     );
   });
+
+  it('accepts Brevo HTTPS email provider configuration', () => {
+    const config = loadEnv({
+      NODE_ENV: 'production',
+      MONGODB_URI: 'mongodb+srv://user:pass@cluster.example.net/visioncraft',
+      JWT_ACCESS_SECRET: 'access-secret-placeholder',
+      JWT_REFRESH_SECRET: 'refresh-secret-placeholder',
+      CLIENT_URL: 'https://visioncraft.vercel.app',
+      EMAIL_PROVIDER_ENABLED: 'true',
+      EMAIL_PROVIDER: 'brevo',
+      BREVO_API_KEY: 'xkeysib-placeholder',
+      EMAIL_FROM: 'VisionCraft <sender@example.com>',
+    });
+    assert.equal(config.EMAIL_PROVIDER_ENABLED, true);
+    assert.equal(config.EMAIL_PROVIDER, 'brevo');
+    assert.equal(config.BREVO_API_KEY, 'xkeysib-placeholder');
+  });
 });
