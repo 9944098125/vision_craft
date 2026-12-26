@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { Maximize2, Minus, Plus } from 'lucide-react';
 import {
   clearSelection,
   recordHistorySnapshot,
   selectElements,
   setPan,
+  setZoom,
   toggleSelectElement,
   updateElement,
   updateElementSilent,
@@ -21,6 +23,7 @@ export function EditorCanvas({
   editingTextId,
   onEnterTextEdit,
   onExitTextEdit,
+  onFitScreen,
 }) {
   const dispatch = useDispatch();
   const { canvasSettings, elements, selectedIds, zoom, pan, previewMode } = useSelector(
@@ -30,6 +33,88 @@ export function EditorCanvas({
   const [guides, setGuides] = useState([]);
   const [panning, setPanning] = useState(false);
   const gestureRef = useRef(null);
+  const zoomPanRef = useRef({ zoom, pan });
+  zoomPanRef.current = { zoom, pan };
+
+  // Figma-style cursor-anchored wheel/pinch zoom + scroll pan inside the canvas viewport
+  useEffect(() => {
+    const vp = viewportRef?.current;
+    if (!vp) return undefined;
+
+    const handleWheel = (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        // Pinch-to-zoom on trackpads or Ctrl/Cmd + mouse wheel
+        e.preventDefault();
+        const { zoom: curZoom, pan: curPan } = zoomPanRef.current;
+        const rect = vp.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const factor = Math.exp(-e.deltaY * 0.0025);
+        const nextZoom = Math.max(0.2, Math.min(2.5, Number((curZoom * factor).toFixed(3))));
+        if (nextZoom === curZoom) return;
+
+        const ratio = nextZoom / curZoom;
+        const nextPanX = e.clientX - cx - (e.clientX - cx - curPan.x) * ratio;
+        const nextPanY = e.clientY - cy - (e.clientY - cy - curPan.y) * ratio;
+
+        dispatch(setZoom(nextZoom));
+        dispatch(setPan({ x: nextPanX, y: nextPanY }));
+      } else {
+        // Two-finger trackpad scroll / regular wheel pans inside the viewport
+        e.preventDefault();
+        const { pan: curPan } = zoomPanRef.current;
+        dispatch(
+          setPan({
+            x: curPan.x - e.deltaX,
+            y: curPan.y - e.deltaY,
+          })
+        );
+      }
+    };
+
+    vp.addEventListener('wheel', handleWheel, { passive: false });
+    return () => vp.removeEventListener('wheel', handleWheel);
+  }, [dispatch, viewportRef]);
+
+  // Two-finger touch pinch zoom inside the canvas viewport
+  const touchPinchRef = useRef(null);
+  const handleTouchStart = (e) => {
+    if (e.touches.length !== 2) return;
+    const [a, b] = e.touches;
+    touchPinchRef.current = {
+      dist: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
+      midX: (a.clientX + b.clientX) / 2,
+      midY: (a.clientY + b.clientY) / 2,
+      startZoom: zoomPanRef.current.zoom,
+      startPan: zoomPanRef.current.pan,
+    };
+  };
+  const handleTouchMove = (e) => {
+    const p = touchPinchRef.current;
+    const vp = viewportRef?.current;
+    if (!p || !vp || e.touches.length !== 2) return;
+    e.preventDefault();
+    const [a, b] = e.touches;
+    const dist = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+    const nextZoom = Math.max(
+      0.2,
+      Math.min(2.5, Number((p.startZoom * (dist / p.dist)).toFixed(3)))
+    );
+    const rect = vp.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const ratio = nextZoom / p.startZoom;
+    dispatch(setZoom(nextZoom));
+    dispatch(
+      setPan({
+        x: p.midX - cx - (p.midX - cx - p.startPan.x) * ratio,
+        y: p.midY - cy - (p.midY - cy - p.startPan.y) * ratio,
+      })
+    );
+  };
+  const handleTouchEnd = () => {
+    touchPinchRef.current = null;
+  };
 
   const handleBackgroundPointerDown = (e) => {
     if (previewMode) return;
@@ -262,6 +347,10 @@ export function EditorCanvas({
     <div
       ref={viewportRef}
       onPointerDown={handleBackgroundPointerDown}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
       data-canvas-surface="true"
       className={cn(
         'relative flex flex-1 items-center justify-center overflow-hidden bg-[#EAE6DE] p-6 sm:p-10',
@@ -345,6 +434,54 @@ export function EditorCanvas({
               )
             )}
         </div>
+      </div>
+
+      {/* Floating Figma-style Zoom Controls (bottom-left inside canvas viewport) */}
+      <div
+        className="absolute bottom-3 left-3 z-20 flex items-center gap-0.5 rounded-full border border-[var(--color-border)] bg-white/90 px-1.5 py-1 shadow-sm backdrop-blur-xs"
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          aria-label="Canvas zoom out"
+          title="Zoom out (Ctrl/Cmd -)"
+          onClick={() => dispatch(setZoom(Number((zoom - 0.1).toFixed(2))))}
+          className="vc-focus-ring flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--color-muted)] transition hover:bg-[var(--color-canvas)] hover:text-[var(--color-ink)]"
+        >
+          <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="Reset canvas zoom to 100%"
+          title="Click to reset zoom to 100% (Ctrl/Cmd 0)"
+          onClick={() => {
+            dispatch(setZoom(1));
+            dispatch(setPan({ x: 0, y: 0 }));
+          }}
+          className="vc-focus-ring min-w-[44px] cursor-pointer rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold text-[var(--color-ink)] tabular-nums transition hover:bg-[var(--color-canvas)]"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          aria-label="Canvas zoom in"
+          title="Zoom in (Ctrl/Cmd +)"
+          onClick={() => dispatch(setZoom(Number((zoom + 0.1).toFixed(2))))}
+          className="vc-focus-ring flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--color-muted)] transition hover:bg-[var(--color-canvas)] hover:text-[var(--color-ink)]"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        {onFitScreen && (
+          <button
+            type="button"
+            aria-label="Fit canvas to viewport"
+            title="Fit to screen (Ctrl/Cmd 1)"
+            onClick={onFitScreen}
+            className="vc-focus-ring ml-0.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-l border-[var(--color-border)] pl-1 text-[var(--color-muted)] transition hover:bg-[var(--color-canvas)] hover:text-[var(--color-ink)]"
+          >
+            <Maximize2 className="h-3 w-3" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {/* Subtle Canvas Size Indicator */}

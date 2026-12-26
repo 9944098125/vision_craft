@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadEnv } from '../config/env.js';
+import { getEmailProviderStatus, parseEmailSender } from '../integrations/email/emailProvider.js';
 
 describe('Environment configuration validation', () => {
   it('loads safely in development without external secrets', () => {
@@ -151,5 +152,25 @@ describe('Environment configuration validation', () => {
     assert.equal(config.EMAIL_PROVIDER_ENABLED, true);
     assert.equal(config.EMAIL_PROVIDER, 'brevo');
     assert.equal(config.BREVO_API_KEY, 'xkeysib-placeholder');
+  });
+
+  it('parses email senders and reports email provider status cleanly', () => {
+    assert.deepEqual(parseEmailSender('VisionCraft <sender@example.com>'), {
+      name: 'VisionCraft',
+      email: 'sender@example.com',
+    });
+    assert.deepEqual(parseEmailSender('"Vision Studio" <hello@example.com>'), {
+      name: 'Vision Studio',
+      email: 'hello@example.com',
+    });
+    assert.deepEqual(parseEmailSender('plain@example.com'), {
+      name: 'VisionCraft',
+      email: 'plain@example.com',
+    });
+
+    const status = getEmailProviderStatus();
+    assert.equal(typeof status.enabled, 'boolean');
+    assert.equal(typeof status.configured, 'boolean');
+    assert.equal(typeof status.provider, 'string');
   });
 });

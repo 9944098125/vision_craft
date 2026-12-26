@@ -1,51 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
-import {
-  Cloud,
-  Database,
-  Eye,
-  EyeOff,
-  Lock,
-  RefreshCw,
-  Server,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
-import {
-  Badge,
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  ErrorState,
-  IconButton,
-  Input,
-  Skeleton,
-  StatusBadge,
-} from '@/components/ui';
-import { API_BASE_URL } from '@/constants/api';
+import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
+import { Badge, Button, Card, CardBody, CardHeader, IconButton, Input } from '@/components/ui';
 import { PAGE_TRANSITION } from '@/constants/motion';
 import { changePasswordRequest, resendVerificationRequest } from '@/services/authService';
-import { fetchApiHealth } from '@/services/healthService';
-import { setApiConnected, setApiError, setApiLoading } from '@/store/slices/appSlice';
 import { clearSession, logoutAllDevices } from '@/store/slices/authSlice';
 import { useNotification } from '@/hooks/useNotification';
-import { formatUptime } from '@/utils/formatters';
 import { SettingsPreferencesPanel } from '@/features/settings/SettingsPreferencesPanel';
-
-function getDatabaseBadge(database) {
-  if (!database) return { variant: 'neutral', label: 'Unknown' };
-  if (!database.configured) return { variant: 'warning', label: 'Not configured' };
-  if (database.status === 'connected') return { variant: 'success', label: 'Connected' };
-  return { variant: 'error', label: database.status };
-}
 
 export function SettingsPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { apiStatus, apiHealth, apiError } = useSelector((state) => state.app);
   const { user, devVerificationToken } = useSelector((state) => state.auth);
   const notification = useNotification();
 
@@ -60,33 +27,6 @@ export function SettingsPage() {
   const [pwSaving, setPwSaving] = useState(false);
   const [resending, setResending] = useState(false);
   const [latestDevToken, setLatestDevToken] = useState(devVerificationToken || '');
-
-  const checkBackend = useCallback(
-    async ({ signal, showToast = false } = {}) => {
-      dispatch(setApiLoading());
-      try {
-        const payload = await fetchApiHealth(signal);
-        dispatch(setApiConnected(payload.data));
-        if (showToast) {
-          notification.success('Connected to the VisionCraft API health endpoint.', 'API Online');
-        }
-      } catch (err) {
-        if (err?.raw?.code === 'ERR_CANCELED') return;
-        const message = err?.message || 'Unable to reach backend API.';
-        dispatch(setApiError(message));
-        if (showToast) {
-          notification.error(message, 'Connection Failed');
-        }
-      }
-    },
-    [dispatch, notification]
-  );
-
-  useEffect(() => {
-    const controller = new AbortController();
-    checkBackend({ signal: controller.signal });
-    return () => controller.abort();
-  }, [checkBackend]);
 
   const handleChangePassword = async (event) => {
     event.preventDefault();
@@ -176,23 +116,17 @@ export function SettingsPage() {
     navigate('/login', { replace: true });
   };
 
-  const dbBadge = getDatabaseBadge(apiHealth?.integrations?.database);
-  const cloudinaryConfigured = Boolean(apiHealth?.integrations?.cloudinary?.configured);
-  const aiStatus = apiHealth?.integrations?.ai;
-  const aiConfigured = Boolean(aiStatus?.configured);
-  const aiKeyPresent = Boolean(aiStatus?.keyPresent);
-
   return (
     <motion.div {...PAGE_TRANSITION} className="space-y-6">
       <div>
         <Badge variant="neutral" size="sm">
-          Account &amp; Diagnostics
+          Account &amp; Security
         </Badge>
         <h1 className="vc-font-display mt-2 text-4xl text-[var(--color-ink)] sm:text-5xl">
           Settings &amp; Security
         </h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          Manage your account security, active sessions, and live API connectivity.
+          Manage your profile, preferences, account security, and active sessions.
         </p>
       </div>
 
@@ -388,123 +322,6 @@ export function SettingsPage() {
           </CardBody>
         </Card>
       </div>
-
-      {/* Live API Connectivity */}
-      <Card>
-        <CardHeader className="flex-col sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-base font-semibold text-[var(--color-ink)]">API Connectivity</h2>
-            <p className="mt-1 text-xs text-[var(--color-muted)]">
-              Endpoint base:{' '}
-              <code className="rounded bg-[var(--color-canvas-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--color-ink-secondary)]">
-                {API_BASE_URL || 'VITE_API_BASE_URL not set'}
-              </code>
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {apiStatus === 'loading' && (
-              <StatusBadge variant="info" pulse>
-                Checking API…
-              </StatusBadge>
-            )}
-            {apiStatus === 'connected' && (
-              <StatusBadge variant="success">API connected</StatusBadge>
-            )}
-            {apiStatus === 'error' && <StatusBadge variant="error">API unreachable</StatusBadge>}
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={apiStatus === 'loading'}
-              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-              onClick={() => checkBackend({ showToast: true })}
-            >
-              Recheck
-            </Button>
-          </div>
-        </CardHeader>
-
-        <CardBody className="space-y-5">
-          {apiStatus === 'error' && (
-            <ErrorState
-              title="Backend API not reachable"
-              message={
-                apiError || 'Ensure the backend server is running and CORS allows this origin.'
-              }
-              onRetry={() => checkBackend({ showToast: true })}
-            />
-          )}
-
-          {apiStatus === 'loading' && !apiHealth ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {[0, 1, 2, 3].map((idx) => (
-                <div
-                  key={idx}
-                  className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-4"
-                >
-                  <Skeleton className="h-3.5 w-24" />
-                  <Skeleton className="h-6 w-28" rounded="full" />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-4">
-                <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-muted)]">
-                  <Server className="h-4 w-4" aria-hidden="true" />
-                  Backend API
-                </div>
-                <p className="mt-2.5 text-sm font-semibold text-[var(--color-ink)]">
-                  {apiHealth ? `${apiHealth.version} · ${apiHealth.environment}` : '—'}
-                </p>
-                <p className="mt-1 text-xs text-[var(--color-muted)]">
-                  Uptime: {formatUptime(apiHealth?.uptimeSeconds)}
-                </p>
-              </div>
-
-              <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-4">
-                <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-muted)]">
-                  <Database className="h-4 w-4" aria-hidden="true" />
-                  MongoDB
-                </div>
-                <div className="mt-2.5">
-                  <StatusBadge variant={dbBadge.variant}>{dbBadge.label}</StatusBadge>
-                </div>
-              </div>
-
-              <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-4">
-                <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-muted)]">
-                  <Cloud className="h-4 w-4" aria-hidden="true" />
-                  Cloudinary
-                </div>
-                <div className="mt-2.5">
-                  <StatusBadge variant={cloudinaryConfigured ? 'success' : 'neutral'}>
-                    {cloudinaryConfigured ? 'Configured' : 'Optional · Unset'}
-                  </StatusBadge>
-                </div>
-              </div>
-
-              <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-4">
-                <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-muted)]">
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  AI Provider
-                </div>
-                <div className="mt-2.5">
-                  <StatusBadge
-                    variant={aiConfigured ? 'success' : aiKeyPresent ? 'warning' : 'neutral'}
-                  >
-                    {aiConfigured
-                      ? aiStatus?.provider || 'Enabled'
-                      : aiKeyPresent
-                        ? 'Key saved · Disabled'
-                        : 'Disabled · Optional'}
-                  </StatusBadge>
-                </div>
-              </div>
-            </div>
-          )}
-        </CardBody>
-      </Card>
     </motion.div>
   );
 }

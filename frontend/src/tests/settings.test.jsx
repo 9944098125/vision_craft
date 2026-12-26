@@ -21,7 +21,6 @@ const settingsApi = vi.hoisted(() => ({
   logoutRequest: vi.fn(),
   logoutAllRequest: vi.fn(),
 }));
-const healthApi = vi.hoisted(() => ({ fetchApiHealth: vi.fn() }));
 const toastApi = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
@@ -30,7 +29,6 @@ const toastApi = vi.hoisted(() => ({
 }));
 
 vi.mock('@/services/authService', () => settingsApi);
-vi.mock('@/services/healthService', () => healthApi);
 vi.mock('@/hooks/useNotification', () => ({
   useNotification: () => toastApi,
 }));
@@ -89,9 +87,6 @@ beforeEach(() => {
   settingsApi.changePasswordRequest.mockResolvedValue({ data: {} });
   settingsApi.logoutRequest.mockResolvedValue({ data: {} });
   settingsApi.logoutAllRequest.mockResolvedValue({ data: {} });
-  healthApi.fetchApiHealth.mockResolvedValue({
-    data: { version: 'test', environment: 'test', uptimeSeconds: 1, integrations: {} },
-  });
 });
 
 describe('SettingsPreferencesPanel', () => {
@@ -108,16 +103,18 @@ describe('SettingsPreferencesPanel', () => {
     expect(screen.getByLabelText('Email address', { exact: false })).toHaveValue(
       'avery@example.com'
     );
-    expect(screen.getByLabelText('Timezone')).toHaveValue('UTC');
+    expect(screen.getByLabelText('Timezone', { selector: 'select' })).toHaveValue('UTC');
   });
 
   it('persists appearance, timezone, date format, and notification preferences', async () => {
     renderPanel();
-    fireEvent.change(screen.getByLabelText('Theme'), { target: { value: 'dark' } });
+    fireEvent.change(screen.getByLabelText('Theme', { selector: 'select' }), {
+      target: { value: 'dark' },
+    });
     await waitFor(() =>
       expect(settingsApi.updatePreferencesRequest).toHaveBeenCalledWith({ theme: 'dark' })
     );
-    fireEvent.change(screen.getByLabelText('Timezone'), {
+    fireEvent.change(screen.getByLabelText('Timezone', { selector: 'select' }), {
       target: { value: 'America/Los_Angeles' },
     });
     await waitFor(() =>
@@ -170,6 +167,21 @@ describe('SettingsPreferencesPanel', () => {
     expect(await screen.findByText('No active sessions were found.')).toBeInTheDocument();
   });
 
+  it('opens custom themed dropdown menu and selects an option cleanly', async () => {
+    renderPanel();
+    const trigger = screen.getByRole('combobox', { name: 'Theme' });
+    fireEvent.click(trigger);
+    const listbox = await screen.findByRole('listbox', { name: 'Theme' });
+    expect(listbox).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: 'Dark' }));
+    await waitFor(() =>
+      expect(settingsApi.updatePreferencesRequest).toHaveBeenCalledWith({ theme: 'dark' })
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('listbox', { name: 'Theme' })).not.toBeInTheDocument()
+    );
+  });
+
   it('renders the settings page and rejects weak passwords before sending a request', async () => {
     const store = configureStore({
       reducer: { auth: authReducer, notifications: notificationsReducer, app: appReducer },
@@ -196,6 +208,7 @@ describe('SettingsPreferencesPanel', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Settings & Security' })).toBeInTheDocument();
+    expect(screen.queryByText(/api connectivity/i)).not.toBeInTheDocument();
     fireEvent.change(
       screen.getByLabelText('Current password', { exact: false, selector: 'input' }),
       {

@@ -69,6 +69,9 @@ const SHORTCUTS = [
   ['Cmd/Ctrl + ] / [', 'Bring forward / send back'],
   ['Delete / Backspace', 'Delete selected'],
   ['Space + Drag', 'Pan canvas'],
+  ['Ctrl/Cmd + Scroll / Pinch', 'Zoom toward cursor'],
+  ['Cmd/Ctrl + + / -', 'Zoom in / out'],
+  ['Cmd/Ctrl + 0 / 1', 'Reset 100% / fit to screen'],
   ['Double-click text', 'Edit text inline'],
   ['Escape', 'Clear selection / close dialog'],
   ['?', 'Toggle shortcut legend'],
@@ -502,6 +505,28 @@ export function VisionEditor({ boardId }) {
         return;
       }
 
+      if (mod && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        dispatch(setZoom(Number((zoom + 0.1).toFixed(2))));
+        return;
+      }
+      if (mod && e.key === '-') {
+        e.preventDefault();
+        dispatch(setZoom(Number((zoom - 0.1).toFixed(2))));
+        return;
+      }
+      if (mod && e.key === '0') {
+        e.preventDefault();
+        dispatch(setZoom(1));
+        dispatch(setPan({ x: 0, y: 0 }));
+        return;
+      }
+      if (mod && e.key === '1') {
+        e.preventDefault();
+        handleFitScreen();
+        return;
+      }
+
       if (previewMode) return;
 
       if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
@@ -550,7 +575,16 @@ export function VisionEditor({ boardId }) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [dispatch, editingTextId, previewMode, selectedIds, spacePressed, handleSave]);
+  }, [
+    dispatch,
+    editingTextId,
+    previewMode,
+    selectedIds,
+    spacePressed,
+    handleSave,
+    zoom,
+    handleFitScreen,
+  ]);
 
   if (loading && board?._id !== boardId) {
     return (
@@ -809,6 +843,7 @@ export function VisionEditor({ boardId }) {
           editingTextId={editingTextId}
           onEnterTextEdit={(id) => setEditingTextId(id)}
           onExitTextEdit={() => setEditingTextId(null)}
+          onFitScreen={handleFitScreen}
         />
 
         {/* Desktop Right Properties Panel */}

@@ -290,4 +290,58 @@ describe('VisionEditor UI integration', () => {
     });
     vi.restoreAllMocks();
   });
+
+  it('uses widened sidebars, responsive media button, and Figma-style canvas zoom & pan controls', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { success: true, data: BASE_DOC } });
+    const store = makeStore();
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <VisionEditor boardId={BOARD_ID} />
+        </MemoryRouter>
+      </Provider>
+    );
+
+    expect(await screen.findByText('2027 Studio Vision')).toBeInTheDocument();
+
+    // Widened sidebars (+25%) and non-clipping icon rail
+    expect(screen.getByLabelText('Editor tools').className).toContain('w-[375px]');
+    expect(screen.getByLabelText('Tool categories').className).toContain('w-[72px]');
+    expect(screen.getByLabelText('Properties panel').className).toContain('w-[350px]');
+
+    // Responsive Media Library button wraps safely
+    const mediaBtn = screen.getByRole('button', { name: /choose from media library/i });
+    expect(mediaBtn.className).toContain('whitespace-normal');
+    expect(mediaBtn.className).toContain('text-[11px]');
+
+    // Floating zoom pill inside canvas
+    const startZoom = store.getState().editor.zoom;
+    fireEvent.click(screen.getByRole('button', { name: /canvas zoom in/i }));
+    expect(store.getState().editor.zoom).toBeGreaterThan(startZoom);
+    fireEvent.click(screen.getByRole('button', { name: /canvas zoom out/i }));
+    fireEvent.click(screen.getByRole('button', { name: /reset canvas zoom to 100%/i }));
+    expect(store.getState().editor.zoom).toBe(1);
+    expect(store.getState().editor.pan).toEqual({ x: 0, y: 0 });
+
+    // Keyboard zoom shortcuts
+    fireEvent.keyDown(window, { key: '=', ctrlKey: true });
+    expect(store.getState().editor.zoom).toBeGreaterThan(1);
+    fireEvent.keyDown(window, { key: '-', ctrlKey: true });
+    expect(store.getState().editor.zoom).toBe(1);
+
+    // Wheel pan & Ctrl+wheel zoom inside canvas viewport
+    const viewport = document.querySelector('[data-canvas-surface="true"]');
+    fireEvent.wheel(viewport, { deltaX: 40, deltaY: 30 });
+    expect(store.getState().editor.pan).toEqual({ x: -40, y: -30 });
+
+    fireEvent.wheel(viewport, { deltaY: -120, ctrlKey: true, clientX: 400, clientY: 300 });
+    expect(store.getState().editor.zoom).toBeGreaterThan(1);
+
+    fireEvent.keyDown(window, { key: '0', ctrlKey: true });
+    expect(store.getState().editor.zoom).toBe(1);
+    expect(store.getState().editor.pan).toEqual({ x: 0, y: 0 });
+
+    vi.restoreAllMocks();
+  });
 });

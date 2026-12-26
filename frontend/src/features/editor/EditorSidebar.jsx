@@ -96,13 +96,13 @@ export function EditorSidebar({
       aria-label="Editor tools"
       className={cn(
         'flex shrink-0 border-r border-[var(--color-border)] bg-[var(--color-surface)]',
-        inDrawer ? 'h-full w-full' : collapsed ? 'w-[60px]' : 'w-[300px]'
+        inDrawer ? 'h-full w-full' : collapsed ? 'w-[72px]' : 'w-[375px]'
       )}
     >
       {/* Icon Rail */}
       <nav
         aria-label="Tool categories"
-        className="flex w-[60px] shrink-0 flex-col items-center gap-1 border-r border-[var(--color-border)] py-3"
+        className="flex w-[72px] shrink-0 flex-col items-center gap-1 border-r border-[var(--color-border)] py-3"
       >
         {TOOL_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -117,7 +117,7 @@ export function EditorSidebar({
               }}
               aria-current={active ? 'true' : undefined}
               className={cn(
-                'vc-focus-ring flex h-12 w-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[var(--radius-md)] text-[10px] font-medium transition',
+                'vc-focus-ring flex h-12 w-[60px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[var(--radius-md)] px-1 text-[10px] font-medium transition',
                 active
                   ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
                   : 'text-[var(--color-muted)] hover:bg-[var(--color-canvas)] hover:text-[var(--color-ink)]'
@@ -160,8 +160,9 @@ export function EditorSidebar({
               <Button
                 type="button"
                 variant="primary"
-                className="w-full"
-                leftIcon={<ImageIcon className="h-4 w-4" />}
+                size="sm"
+                className="h-auto min-h-9 w-full whitespace-normal px-3 py-2 text-center text-[11px] leading-tight sm:text-xs"
+                leftIcon={<ImageIcon className="h-3.5 w-3.5 shrink-0" />}
                 onClick={onOpenMediaPicker}
               >
                 Choose from Media Library

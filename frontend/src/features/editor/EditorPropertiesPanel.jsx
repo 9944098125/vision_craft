@@ -81,7 +81,7 @@ export function EditorPropertiesPanel({
       aria-label="Properties panel"
       className={cn(
         'shrink-0 overflow-y-auto border-l border-[var(--color-border)] bg-[var(--color-surface)] p-4',
-        inDrawer ? 'h-full w-full' : 'w-[280px]'
+        inDrawer ? 'h-full w-full' : 'w-[350px]'
       )}
     >
       {selectedElements.length > 1 ? (

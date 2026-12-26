@@ -480,6 +480,16 @@ describe('Complete authentication & authorization integration', () => {
     const access = reg.body.data.accessToken;
     const user = await User.findOne({ email: 'verify@yopmail.com' });
 
+    // Resend while unverified reports honest delivery status (never sent in test mode)
+    const resendUnverified = await request(app)
+      .post('/api/v1/auth/resend-verification')
+      .set('Authorization', `Bearer ${access}`);
+    assert.equal(resendUnverified.status, 200);
+    assert.equal(resendUnverified.body.data.alreadyVerified, false);
+    assert.equal(resendUnverified.body.data.delivered, false);
+    assert.equal(resendUnverified.body.data.reason, 'not_configured');
+    assert.match(resendUnverified.body.message, /not configured/i);
+
     const expiredRaw = generateShareToken(32);
     await EmailVerificationToken.create({
       user: user._id,
