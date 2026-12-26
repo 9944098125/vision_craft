@@ -134,6 +134,7 @@ const initialState = {
   loading: false,
   error: null,
   devVerificationToken: null,
+  needsOnboarding: false,
 };
 
 const authSlice = createSlice({
@@ -155,6 +156,7 @@ const authSlice = createSlice({
       state.isAuthenticated = false;
       state.error = null;
       state.devVerificationToken = null;
+      state.needsOnboarding = false;
       setApiAccessToken(null);
       clearUserRecoveryDrafts(userId);
     },
@@ -163,6 +165,9 @@ const authSlice = createSlice({
     },
     setCurrentUser(state, action) {
       state.user = action.payload;
+    },
+    dismissOnboarding(state) {
+      state.needsOnboarding = false;
     },
   },
   extraReducers: (builder) => {
@@ -176,6 +181,7 @@ const authSlice = createSlice({
         state.user = action.payload.user;
         state.accessToken = action.payload.accessToken;
         state.isAuthenticated = true;
+        state.needsOnboarding = false;
         state.error = null;
       })
       .addCase(initializeAuth.rejected, (state) => {
@@ -195,6 +201,7 @@ const authSlice = createSlice({
         state.user = action.payload.user;
         state.accessToken = action.payload.accessToken;
         state.isAuthenticated = true;
+        state.needsOnboarding = false;
         state.error = null;
       })
       .addCase(loginUser.rejected, (state, action) => {
@@ -212,6 +219,7 @@ const authSlice = createSlice({
         state.accessToken = action.payload.accessToken;
         state.isAuthenticated = true;
         state.devVerificationToken = action.payload.devVerificationToken || null;
+        state.needsOnboarding = true;
         state.error = null;
       })
       .addCase(registerUser.rejected, (state, action) => {
@@ -237,6 +245,7 @@ const authSlice = createSlice({
         state.accessToken = null;
         state.isAuthenticated = false;
         state.devVerificationToken = null;
+        state.needsOnboarding = false;
         state.error = null;
       })
       .addCase(logoutAllDevices.fulfilled, (state) => {
@@ -244,12 +253,14 @@ const authSlice = createSlice({
         state.accessToken = null;
         state.isAuthenticated = false;
         state.devVerificationToken = null;
+        state.needsOnboarding = false;
         state.error = null;
       });
   },
 });
 
-export const { setSession, clearSession, clearAuthError, setCurrentUser } = authSlice.actions;
+export const { setSession, clearSession, clearAuthError, setCurrentUser, dismissOnboarding } =
+  authSlice.actions;
 
 export function resetAuthInitGuardForTests() {
   initializationStarted = false;

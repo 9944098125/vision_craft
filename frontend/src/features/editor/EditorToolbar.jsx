@@ -101,7 +101,7 @@ export function EditorToolbar({
     <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 sm:px-4">
       {/* Left: Back + Title + Status */}
       <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
-        <Tooltip content="Back to board">
+        <Tooltip content="Back to board" placement="bottom">
           <IconButton label="Back to board" size="sm" onClick={onBack}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </IconButton>
@@ -122,12 +122,12 @@ export function EditorToolbar({
       {/* Center: Undo / Redo / Zoom / Grid / Snap */}
       {!previewMode && (
         <div className="hidden items-center gap-1 lg:flex">
-          <Tooltip content="Undo (Cmd/Ctrl+Z)">
+          <Tooltip content="Undo (Cmd/Ctrl+Z)" placement="bottom">
             <IconButton label="Undo" size="sm" disabled={!canUndo} onClick={onUndo}>
               <Undo2 className="h-4 w-4" aria-hidden="true" />
             </IconButton>
           </Tooltip>
-          <Tooltip content="Redo (Cmd/Ctrl+Shift+Z)">
+          <Tooltip content="Redo (Cmd/Ctrl+Shift+Z)" placement="bottom">
             <IconButton label="Redo" size="sm" disabled={!canRedo} onClick={onRedo}>
               <Redo2 className="h-4 w-4" aria-hidden="true" />
             </IconButton>
@@ -135,7 +135,7 @@ export function EditorToolbar({
 
           <span className="mx-1 h-5 w-px bg-[var(--color-border)]" aria-hidden="true" />
 
-          <Tooltip content="Zoom out">
+          <Tooltip content="Zoom out" placement="bottom">
             <IconButton label="Zoom out" size="sm" onClick={onZoomOut}>
               <ZoomOut className="h-4 w-4" aria-hidden="true" />
             </IconButton>
@@ -148,12 +148,12 @@ export function EditorToolbar({
           >
             {Math.round(zoom * 100)}%
           </button>
-          <Tooltip content="Zoom in">
+          <Tooltip content="Zoom in" placement="bottom">
             <IconButton label="Zoom in" size="sm" onClick={onZoomIn}>
               <ZoomIn className="h-4 w-4" aria-hidden="true" />
             </IconButton>
           </Tooltip>
-          <Tooltip content="Fit to screen">
+          <Tooltip content="Fit to screen" placement="bottom">
             <IconButton label="Fit to screen" size="sm" onClick={onFitScreen}>
               <Maximize2 className="h-4 w-4" aria-hidden="true" />
             </IconButton>
@@ -161,12 +161,12 @@ export function EditorToolbar({
 
           <span className="mx-1 h-5 w-px bg-[var(--color-border)]" aria-hidden="true" />
 
-          <Tooltip content={showGrid ? 'Hide grid' : 'Show grid'}>
+          <Tooltip content={showGrid ? 'Hide grid' : 'Show grid'} placement="bottom">
             <IconButton label="Toggle grid" size="sm" active={showGrid} onClick={onToggleGrid}>
               <Grid2x2 className="h-4 w-4" aria-hidden="true" />
             </IconButton>
           </Tooltip>
-          <Tooltip content={snapToGrid ? 'Snapping on' : 'Snapping off'}>
+          <Tooltip content={snapToGrid ? 'Snapping on' : 'Snapping off'} placement="bottom">
             <IconButton
               label="Toggle snapping"
               size="sm"
@@ -203,7 +203,7 @@ export function EditorToolbar({
         )}
 
         {!previewMode && (
-          <Tooltip content="Revision history">
+          <Tooltip content="Revision history" placement="bottom">
             <IconButton
               label="Revision history"
               size="sm"
@@ -216,7 +216,7 @@ export function EditorToolbar({
         )}
 
         {!previewMode && (
-          <Tooltip content="Export board">
+          <Tooltip content="Export board" placement="bottom">
             <IconButton
               label="Export board"
               size="sm"

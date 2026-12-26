@@ -15,6 +15,8 @@ import {
 import { BoardCard } from '@/features/boards/BoardCard';
 import { BoardFormModal } from '@/features/boards/BoardFormModal';
 import { DashboardStats } from '@/features/boards/DashboardStats';
+import { OnboardingSession } from '@/features/onboarding/OnboardingSession';
+import { dismissOnboarding } from '@/store/slices/authSlice';
 import {
   archiveBoard,
   createBoard,
@@ -34,6 +36,7 @@ export function DashboardPage() {
   const notification = useNotification();
 
   const user = useSelector((state) => state.auth.user);
+  const needsOnboarding = useSelector((state) => Boolean(state.auth.needsOnboarding));
   const { recent, stats, loadingRecent, loadingStats, statsError, mutating } = useSelector(
     (state) => state.boards
   );
@@ -173,6 +176,7 @@ export function DashboardPage() {
         <Button
           variant="primary"
           size="lg"
+          data-onboarding-target="create-board"
           leftIcon={<Plus className="h-4 w-4" />}
           onClick={() => setCreateOpen(true)}
         >
@@ -306,6 +310,17 @@ export function DashboardPage() {
         loading={mutating}
         onClose={() => setCreateOpen(false)}
         onSubmit={handleCreateSubmit}
+      />
+
+      <OnboardingSession
+        open={needsOnboarding}
+        firstName={firstName}
+        targetYear={defaultTargetYear}
+        onComplete={() => dispatch(dismissOnboarding())}
+        onCreateBoard={() => {
+          dispatch(dismissOnboarding());
+          setCreateOpen(true);
+        }}
       />
 
       <BoardFormModal

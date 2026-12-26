@@ -25,12 +25,12 @@ import { logoutAllDevices, logoutUser } from '@/store/slices/authSlice';
 import { cn } from '@/utils/cn';
 
 const SIDEBAR_ITEMS = [
-  { label: 'Overview', to: '/dashboard', icon: Home },
-  { label: 'My Vision Boards', to: '/boards', icon: FolderKanban },
-  { label: 'Discover', to: '/discover', icon: Compass },
-  { label: 'Templates', to: '/templates', icon: LayoutTemplate },
-  { label: 'Media Library', to: '/media', icon: Image },
-  { label: 'Settings', to: '/settings', icon: Settings },
+  { label: 'Overview', to: '/dashboard', icon: Home, tourId: 'sidebar-overview' },
+  { label: 'My Vision Boards', to: '/boards', icon: FolderKanban, tourId: 'sidebar-boards' },
+  { label: 'Discover', to: '/discover', icon: Compass, tourId: 'sidebar-discover' },
+  { label: 'Templates', to: '/templates', icon: LayoutTemplate, tourId: 'sidebar-templates' },
+  { label: 'Media Library', to: '/media', icon: Image, tourId: 'sidebar-media' },
+  { label: 'Settings', to: '/settings', icon: Settings, tourId: 'sidebar-settings' },
 ];
 
 const ROUTE_TITLES = {
@@ -53,6 +53,7 @@ function SidebarNav({ collapsed = false, onNavigate }) {
             to={item.to}
             onClick={onNavigate}
             title={collapsed ? item.label : undefined}
+            data-onboarding-target={item.tourId}
             className={({ isActive }) =>
               cn(
                 'vc-focus-ring flex min-h-[42px] items-center gap-3 rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors duration-150',
