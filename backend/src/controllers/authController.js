@@ -14,6 +14,7 @@ import {
 } from '../services/authService.js';
 import {
   listActiveSessions,
+  markOnboardingSeen,
   revokeOtherUserSessions,
   revokeUserSession,
   updateUserPreferences,
@@ -243,6 +244,15 @@ export const resetPassword = asyncHandler(async (req, res) => {
     statusCode: HTTP_STATUS.OK,
     message: 'Password reset successfully. Please sign in with your new password.',
     data: result,
+  });
+});
+
+export const patchOnboarding = asyncHandler(async (req, res) => {
+  const user = await markOnboardingSeen({ userId: req.user._id, keys: req.body.keys });
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Onboarding progress updated',
+    data: { user },
   });
 });
 

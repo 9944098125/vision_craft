@@ -37,3 +37,19 @@ export const updatePreferencesBodySchema = z
   .refine((preferences) => Object.keys(preferences).length > 0, 'Choose at least one setting');
 
 export const sessionFamilyParamSchema = z.object({ familyId: z.string().uuid() }).strict();
+
+export const ONBOARDING_KEYS = Object.freeze([
+  'dashboard-create',
+  'dashboard-discovery',
+  'boards',
+  'discover',
+  'templates',
+  'media',
+  'editor',
+]);
+
+export const markOnboardingBodySchema = z
+  .object({
+    keys: z.array(z.enum(ONBOARDING_KEYS)).min(1).max(ONBOARDING_KEYS.length),
+  })
+  .strict();

@@ -18,6 +18,7 @@ import {
 } from '@/components/ui';
 import { BoardCard } from '@/features/boards/BoardCard';
 import { BoardFormModal } from '@/features/boards/BoardFormModal';
+import { FeatureOnboardingTip } from '@/features/onboarding/FeatureOnboardingTip';
 import {
   archiveBoard,
   createBoard,
@@ -269,12 +270,23 @@ export function BoardsPage() {
         <Button
           variant="primary"
           size="md"
+          data-onboarding-target="boards-create"
           leftIcon={<Plus className="h-4 w-4" />}
           onClick={() => setCreateOpen(true)}
         >
           Create Vision Board
         </Button>
       </div>
+
+      <FeatureOnboardingTip
+        onboardingKey="boards"
+        target="boards-create"
+        title="Manage your vision boards"
+        description="Create, search, filter, duplicate, or archive all your boards here."
+        icon={Plus}
+        actionLabel="Create board"
+        onAction={() => setCreateOpen(true)}
+      />
 
       {/* Tabs + Controls */}
       <div className="space-y-4">

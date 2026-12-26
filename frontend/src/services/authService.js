@@ -46,6 +46,11 @@ export async function updatePreferencesRequest(payload) {
   return response.data;
 }
 
+export async function markOnboardingSeenRequest(keys) {
+  const response = await apiClient.patch(API_ENDPOINTS.AUTH.ONBOARDING, { keys });
+  return response.data;
+}
+
 export async function fetchSessionsRequest() {
   const response = await apiClient.get(API_ENDPOINTS.AUTH.SESSIONS);
   return response.data;

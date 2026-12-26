@@ -15,8 +15,7 @@ import {
 import { BoardCard } from '@/features/boards/BoardCard';
 import { BoardFormModal } from '@/features/boards/BoardFormModal';
 import { DashboardStats } from '@/features/boards/DashboardStats';
-import { OnboardingSession } from '@/features/onboarding/OnboardingSession';
-import { dismissOnboarding } from '@/store/slices/authSlice';
+import { FeatureOnboardingTip } from '@/features/onboarding/FeatureOnboardingTip';
 import {
   archiveBoard,
   createBoard,
@@ -36,7 +35,6 @@ export function DashboardPage() {
   const notification = useNotification();
 
   const user = useSelector((state) => state.auth.user);
-  const needsOnboarding = useSelector((state) => Boolean(state.auth.needsOnboarding));
   const { recent, stats, loadingRecent, loadingStats, statsError, mutating } = useSelector(
     (state) => state.boards
   );
@@ -46,14 +44,12 @@ export function DashboardPage() {
   const [boardToDelete, setBoardToDelete] = useState(null);
   const [boardToArchive, setBoardToArchive] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
 
   const defaultTargetYear = user?.preferences?.defaultTargetYear || 2027;
   const firstName = (user?.name || 'Creator').trim().split(/\s+/)[0];
-  const neverLoggedIn = Boolean(user && (user.lastLoginAt === null || user.lastLoginAt === undefined));
-  const hasNoBoards = Boolean(stats && !loadingStats && (stats.totalBoards ?? 0) === 0);
-  const showOnboarding =
-    !onboardingDismissed && (needsOnboarding || neverLoggedIn || hasNoBoards);
+  const seenDashboardCreate = Array.isArray(user?.seenOnboarding)
+    ? user.seenOnboarding.includes('dashboard-create')
+    : false;
 
   useEffect(() => {
     const statsPromise = dispatch(fetchBoardStats());
@@ -271,7 +267,11 @@ export function DashboardPage() {
         <h2 id="quick-start-heading" className="sr-only">
           Getting started
         </h2>
-        <Card padded className="flex items-start justify-between gap-4">
+        <Card
+          padded
+          data-onboarding-target="dashboard-discovery"
+          className="flex items-start justify-between gap-4"
+        >
           <div className="space-y-1.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
               <Compass className="h-4.5 w-4.5" aria-hidden="true" />
@@ -288,7 +288,11 @@ export function DashboardPage() {
           </Link>
         </Card>
 
-        <Card padded className="flex items-start justify-between gap-4">
+        <Card
+          padded
+          data-onboarding-target="dashboard-discovery"
+          className="flex items-start justify-between gap-4"
+        >
           <div className="space-y-1.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-secondary-soft)] text-[var(--color-secondary)]">
               <LayoutTemplate className="h-4.5 w-4.5" aria-hidden="true" />
@@ -317,19 +321,27 @@ export function DashboardPage() {
         onSubmit={handleCreateSubmit}
       />
 
-      <OnboardingSession
-        open={showOnboarding}
-        firstName={firstName}
-        targetYear={defaultTargetYear}
-        onComplete={() => {
-          setOnboardingDismissed(true);
-          dispatch(dismissOnboarding());
-        }}
-        onCreateBoard={() => {
-          setOnboardingDismissed(true);
-          dispatch(dismissOnboarding());
-          setCreateOpen(true);
-        }}
+      <FeatureOnboardingTip
+        onboardingKey="dashboard-create"
+        target="create-board"
+        title="Create your first board"
+        description="Start a fresh vision board for your goals, pick a canvas size, or choose a starter template."
+        icon={Plus}
+        actionLabel="Create board"
+        secondaryLabel="Next"
+        onAction={() => setCreateOpen(true)}
+      />
+
+      <FeatureOnboardingTip
+        onboardingKey="dashboard-discovery"
+        target="dashboard-discovery"
+        title="Guided Vision Discovery"
+        description="Reflect on your life chapters, define goals, and turn them into visual scenes with optional AI help."
+        icon={Compass}
+        actionLabel="Open Discovery"
+        preferredPlacement="top"
+        active={seenDashboardCreate}
+        onAction={() => navigate('/discover')}
       />
 
       <BoardFormModal

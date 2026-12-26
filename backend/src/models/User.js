@@ -102,6 +102,14 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    previousLoginAt: {
+      type: Date,
+      default: null,
+    },
+    seenOnboarding: {
+      type: [String],
+      default: [],
+    },
     preferences: {
       type: preferencesSchema,
       default: () => ({}),

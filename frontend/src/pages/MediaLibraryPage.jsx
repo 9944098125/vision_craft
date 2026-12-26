@@ -17,6 +17,7 @@ import {
 import { MediaCard } from '@/features/media/MediaCard';
 import { MediaDetailModal } from '@/features/media/MediaDetailModal';
 import { MediaUploadModal } from '@/features/media/MediaUploadModal';
+import { FeatureOnboardingTip } from '@/features/onboarding/FeatureOnboardingTip';
 import { formatBytes, getAssetLabel } from '@/features/media/mediaUtils';
 import {
   bulkDeleteMediaAssets,
@@ -258,12 +259,23 @@ export function MediaLibraryPage() {
         <Button
           variant="primary"
           size="md"
+          data-onboarding-target="media-upload"
           leftIcon={<UploadCloud className="h-4 w-4" />}
           onClick={() => setUploadOpen(true)}
         >
           Upload Images
         </Button>
       </div>
+
+      <FeatureOnboardingTip
+        onboardingKey="media"
+        target="media-upload"
+        title="Upload your photos"
+        description="Add personal images once and reuse them across every vision board. You can also analyze them with AI."
+        icon={UploadCloud}
+        actionLabel="Upload"
+        onAction={() => setUploadOpen(true)}
+      />
 
       {/* Real DB stats */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

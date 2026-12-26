@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Compass, FolderOpen, Plus } from 'lucide-react';
 import { Badge, BoardCardSkeleton, Button, Card, EmptyState } from '@/components/ui';
 import { BoardFormModal } from '@/features/boards/BoardFormModal';
+import { FeatureOnboardingTip } from '@/features/onboarding/FeatureOnboardingTip';
 import { createBoard, fetchRecentBoards } from '@/store/slices/boardsSlice';
 import { useNotification } from '@/hooks/useNotification';
 import { PAGE_TRANSITION } from '@/constants/motion';
@@ -57,12 +58,23 @@ export function DiscoverPage() {
 
         <Button
           variant="primary"
+          data-onboarding-target="discover-create"
           leftIcon={<Plus className="h-4 w-4" />}
           onClick={() => setCreateOpen(true)}
         >
           New board &amp; discover
         </Button>
       </div>
+
+      <FeatureOnboardingTip
+        onboardingKey="discover"
+        target="discover-create"
+        title="Start Guided Discovery"
+        description="Create or pick a board to define life chapters, write goals, and turn them into visual scenes."
+        icon={Compass}
+        actionLabel="Start now"
+        onAction={() => setCreateOpen(true)}
+      />
 
       {loadingRecent && recent.length === 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

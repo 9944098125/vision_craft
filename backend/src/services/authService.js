@@ -108,6 +108,8 @@ export async function registerUser({ name, email, password, meta = {} }) {
     status: 'active',
     emailVerified: false,
     lastLoginAt: null,
+    previousLoginAt: null,
+    seenOnboarding: [],
   });
 
   const verificationToken = await createVerificationToken(user);
@@ -172,6 +174,7 @@ export async function loginUser({ email, password, rememberMe = false, meta = {}
     );
   }
 
+  user.previousLoginAt = user.lastLoginAt || null;
   user.lastLoginAt = new Date();
   await user.save();
 

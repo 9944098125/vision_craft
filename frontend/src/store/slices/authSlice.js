@@ -4,6 +4,7 @@ import {
   loginRequest,
   logoutAllRequest,
   logoutRequest,
+  markOnboardingSeenRequest,
   refreshRequest,
   registerRequest,
 } from '@/services/authService';
@@ -105,6 +106,18 @@ export const fetchCurrentUser = createAsyncThunk('auth/fetchMe', async (_, { rej
     return rejectWithValue(serializeAuthError(error, 'Unable to load user profile.'));
   }
 });
+
+export const persistOnboardingSeen = createAsyncThunk(
+  'auth/markOnboardingSeen',
+  async (keys, { rejectWithValue }) => {
+    try {
+      const payload = await markOnboardingSeenRequest(keys);
+      return payload.data.user;
+    } catch (error) {
+      return rejectWithValue(serializeAuthError(error, 'Unable to update onboarding state.'));
+    }
+  }
+);
 
 export const logoutUser = createAsyncThunk('auth/logout', async (_, { getState }) => {
   const userId = getState().auth?.user?._id;
@@ -239,6 +252,18 @@ const authSlice = createSlice({
       .addCase(fetchCurrentUser.fulfilled, (state, action) => {
         state.user = action.payload;
         state.isAuthenticated = true;
+      })
+      .addCase(persistOnboardingSeen.pending, (state, action) => {
+        // Optimistically record seen keys immediately so refresh/navigation never flashes repeat tips
+        if (!state.user) return;
+        const incoming = Array.isArray(action.meta.arg) ? action.meta.arg : [];
+        const existing = Array.isArray(state.user.seenOnboarding) ? state.user.seenOnboarding : [];
+        state.user.seenOnboarding = [...new Set([...existing, ...incoming])];
+      })
+      .addCase(persistOnboardingSeen.fulfilled, (state, action) => {
+        if (action.payload) {
+          state.user = action.payload;
+        }
       })
       .addCase(logoutUser.fulfilled, (state) => {
         state.user = null;

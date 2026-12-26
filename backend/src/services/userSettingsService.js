@@ -33,6 +33,16 @@ export async function updateUserPreferences({ userId, preferences }) {
   return { user: user.toJSON(), preferences: user.preferences.toObject() };
 }
 
+export async function markOnboardingSeen({ userId, keys }) {
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $addToSet: { seenOnboarding: { $each: keys } } },
+    { new: true }
+  );
+  if (!user) throw notFound();
+  return user.toJSON();
+}
+
 export async function listActiveSessions({ userId, currentSessionId }) {
   const now = new Date();
   const sessions = await RefreshSession.find({

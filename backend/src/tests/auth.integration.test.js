@@ -201,6 +201,31 @@ describe('Complete authentication & authorization integration', () => {
 
     const updated = await User.findOne({ email: 'maya@yopmail.com' });
     assert.ok(updated.lastLoginAt);
+    assert.equal(updated.previousLoginAt, null);
+
+    // Marking onboarding keys persists atomically and rejects invalid keys
+    const obBad = await request(app)
+      .patch('/api/v1/auth/me/onboarding')
+      .set('Authorization', `Bearer ${ok.body.data.accessToken}`)
+      .send({ keys: ['invalid-key'] });
+    assert.equal(obBad.status, 422);
+
+    const obOk = await request(app)
+      .patch('/api/v1/auth/me/onboarding')
+      .set('Authorization', `Bearer ${ok.body.data.accessToken}`)
+      .send({ keys: ['dashboard-create', 'dashboard-discovery'] });
+    assert.equal(obOk.status, 200);
+    assert.deepEqual(obOk.body.data.user.seenOnboarding, [
+      'dashboard-create',
+      'dashboard-discovery',
+    ]);
+
+    // Second login populates previousLoginAt so onboarding never shows again
+    const secondLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'maya@yopmail.com', password: 'Password123' });
+    assert.equal(secondLogin.status, 200);
+    assert.ok(secondLogin.body.data.user.previousLoginAt);
 
     // Suspend user
     updated.status = 'suspended';

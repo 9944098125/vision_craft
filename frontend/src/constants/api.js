@@ -16,6 +16,7 @@ export const API_ENDPOINTS = Object.freeze({
     ME: '/auth/me',
     PROFILE: '/auth/me/profile',
     PREFERENCES: '/auth/me/preferences',
+    ONBOARDING: '/auth/me/onboarding',
     SESSIONS: '/auth/sessions',
     SESSION_BY_ID: (familyId) => `/auth/sessions/${encodeURIComponent(familyId)}`,
     REVOKE_OTHER_SESSIONS: '/auth/sessions/others',

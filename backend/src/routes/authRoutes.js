@@ -12,6 +12,7 @@ import {
   logoutAll,
   patchPreferences,
   patchProfile,
+  patchOnboarding,
   refresh,
   register,
   resendVerification,
@@ -32,6 +33,7 @@ import {
 } from '../validators/authSchemas.js';
 import {
   sessionFamilyParamSchema,
+  markOnboardingBodySchema,
   updatePreferencesBodySchema,
   updateProfileBodySchema,
 } from '../validators/settingsSchemas.js';
@@ -75,6 +77,13 @@ export function createAuthRouter({ enableAuthRateLimit = true } = {}) {
     requireAuth,
     validate({ body: updatePreferencesBodySchema }),
     patchPreferences
+  );
+  router.patch(
+    '/me/onboarding',
+    csrfProtection,
+    requireAuth,
+    validate({ body: markOnboardingBodySchema }),
+    patchOnboarding
   );
   router.get('/sessions', requireAuth, getSessions);
   router.delete('/sessions/others', csrfProtection, requireAuth, deleteOtherSessions);

@@ -43,6 +43,7 @@ import { updateBoardRequest } from '@/services/boardService';
 import { fetchAiStatus } from '@/store/slices/aiSlice';
 import { AIAssistModal } from '@/features/ai/AIAssistModal';
 import { ExportModal } from '@/features/export/ExportModal';
+import { FeatureOnboardingTip } from '@/features/onboarding/FeatureOnboardingTip';
 import { getEditorDocumentRequest } from '@/services/editorService';
 import { useNotification } from '@/hooks/useNotification';
 import { computeDocumentSignature, createAutosaveCoordinator } from './autosaveCoordinator';
@@ -1168,6 +1169,17 @@ export function VisionEditor({ boardId }) {
           }
         />
       )}
+      {/* First-login contextual onboarding tip for AI Studio */}
+      <FeatureOnboardingTip
+        onboardingKey="editor"
+        target="editor-ai-studio"
+        title="Meet AI Studio"
+        description="Rewrite text, generate board content, get design & template picks, and chat with context — everything saves automatically."
+        preferredPlacement="right"
+        active={!previewMode}
+        actionLabel="Open AI Studio"
+        onAction={() => dispatch(setActivePanel('ai'))}
+      />
     </div>
   );
 }
