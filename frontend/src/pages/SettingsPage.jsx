@@ -150,7 +150,19 @@ export function SettingsPage() {
       if (res?.data?.devVerificationToken) {
         setLatestDevToken(res.data.devVerificationToken);
       }
-      notification.info(res?.message || 'Verification request prepared.', 'Email verification');
+      if (res?.data?.alreadyVerified) {
+        notification.info(res?.message || 'Email is already verified.', 'Email verification');
+      } else if (res?.data?.delivered) {
+        notification.success(
+          res?.message || 'Verification email sent. Please check your inbox.',
+          'Verification email sent'
+        );
+      } else {
+        notification.warning(
+          res?.message || 'Could not deliver verification email right now.',
+          'Email delivery unavailable'
+        );
+      }
     } catch (err) {
       notification.error(err?.message || 'Unable to resend verification.', 'Error');
     } finally {

@@ -21,6 +21,9 @@ function getTransporter() {
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
       secure: env.SMTP_SECURE,
+      connectionTimeout: 5000,
+      greetingTimeout: 4000,
+      socketTimeout: 6000,
       auth: {
         user: env.SMTP_USER,
         pass: env.SMTP_PASS.replace(/\s+/g, ''),
@@ -47,6 +50,7 @@ async function deliverEmail({ to, subject, text, html, devToken }) {
   if (env.isTest || !isSmtpConfigured()) {
     return {
       delivered: false,
+      reason: 'not_configured',
       ...(env.isDevelopment && !env.isProduction && devToken ? { devToken } : {}),
     };
   }
@@ -55,13 +59,25 @@ async function deliverEmail({ to, subject, text, html, devToken }) {
   const from = env.EMAIL_FROM || `VisionCraft <${env.SMTP_USER}>`;
 
   try {
-    const info = await transporter.sendMail({ from, to, subject, text, html });
+    const info = await Promise.race([
+      transporter.sendMail({ from, to, subject, text, html }),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('SMTP connection timed out')), 8000)
+      ),
+    ]);
     logger.info('Email sent successfully', { to, subject, messageId: info.messageId });
     return { delivered: true };
   } catch (error) {
-    logger.error('Failed to send email via SMTP', { to, subject, message: error.message });
+    const isTimeout = /timeout|timed out|ETIMEDOUT/i.test(error?.message || '');
+    logger.error('Failed to send email via SMTP', {
+      to,
+      subject,
+      code: error?.code || (isTimeout ? 'ETIMEDOUT' : 'SMTP_ERROR'),
+      message: error.message,
+    });
     return {
       delivered: false,
+      reason: isTimeout ? 'smtp_timeout' : 'smtp_error',
       ...(env.isDevelopment && !env.isProduction && devToken ? { devToken } : {}),
     };
   }

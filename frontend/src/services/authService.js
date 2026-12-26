@@ -67,7 +67,9 @@ export async function changePasswordRequest(payload) {
 }
 
 export async function forgotPasswordRequest(payload) {
-  const response = await apiClient.post(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, payload);
+  const response = await apiClient.post(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, payload, {
+    timeout: 20000,
+  });
   return response.data;
 }
 
@@ -82,6 +84,10 @@ export async function verifyEmailRequest(payload) {
 }
 
 export async function resendVerificationRequest() {
-  const response = await apiClient.post(API_ENDPOINTS.AUTH.RESEND_VERIFICATION);
+  const response = await apiClient.post(
+    API_ENDPOINTS.AUTH.RESEND_VERIFICATION,
+    {},
+    { timeout: 20000 }
+  );
   return response.data;
 }

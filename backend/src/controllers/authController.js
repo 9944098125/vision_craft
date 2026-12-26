@@ -262,14 +262,23 @@ export const verifyEmail = asyncHandler(async (req, res) => {
 export const resendVerification = asyncHandler(async (req, res) => {
   const result = await resendUserVerification({ userId: req.user._id });
 
+  const message = result.alreadyVerified
+    ? 'Email address is already verified'
+    : result.delivered
+      ? 'Verification email sent. Please check your inbox and spam folder.'
+      : result.reason === 'smtp_timeout'
+        ? 'Verification email timed out reaching the mail server. Please try again later.'
+        : result.reason === 'not_configured'
+          ? 'Email delivery is not configured on this server.'
+          : 'Could not send verification email right now. Please try again later.';
+
   return sendSuccess(res, {
     statusCode: HTTP_STATUS.OK,
-    message: result.alreadyVerified
-      ? 'Email address is already verified'
-      : 'Verification email request processed.',
+    message,
     data: {
       alreadyVerified: result.alreadyVerified,
       delivered: result.delivered,
+      ...(result.reason ? { reason: result.reason } : {}),
       ...(result.devToken ? { devVerificationToken: result.devToken } : {}),
     },
   });
