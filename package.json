@@ -1,0 +1,32 @@
+{
+  "name": "visioncraft",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VisionCraft — creative vision board creation platform (pnpm monorepo root)",
+  "scripts": {
+    "install:all": "pnpm install",
+    "dev": "concurrently -n frontend,backend -c cyan,green \"pnpm run dev:frontend\" \"pnpm run dev:backend\"",
+    "dev:frontend": "pnpm --filter visioncraft-frontend run dev",
+    "dev:backend": "pnpm --filter visioncraft-backend run dev",
+    "start:backend": "pnpm --filter visioncraft-backend run start",
+    "build": "pnpm --filter visioncraft-frontend run build",
+    "build:frontend": "pnpm --filter visioncraft-frontend run build",
+    "preview:frontend": "pnpm --filter visioncraft-frontend run preview",
+    "test": "pnpm --filter visioncraft-backend run test && pnpm --filter visioncraft-frontend run test",
+    "test:backend": "pnpm --filter visioncraft-backend run test",
+    "test:frontend": "pnpm --filter visioncraft-frontend run test",
+    "lint": "pnpm --filter visioncraft-frontend run lint && pnpm --filter visioncraft-backend run lint",
+    "lint:frontend": "pnpm --filter visioncraft-frontend run lint",
+    "lint:backend": "pnpm --filter visioncraft-backend run lint",
+    "format": "prettier --write \"frontend/src/**/*.{js,jsx,css}\" \"backend/src/**/*.js\" \"*.{json,md,yaml}\"",
+    "format:check": "prettier --check \"frontend/src/**/*.{js,jsx,css}\" \"backend/src/**/*.js\" \"*.{json,md,yaml}\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prettier": "^3.5.3"
+  },
+  "engines": {
+    "node": ">=20.19.0",
+    "pnpm": ">=9.0.0"
+  }
+}
