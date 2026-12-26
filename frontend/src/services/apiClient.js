@@ -120,6 +120,7 @@ apiClient.interceptors.response.use(
 
     if (
       status === 401 &&
+      error.response?.data?.code !== 'INVALID_CREDENTIALS' &&
       originalRequest &&
       !originalRequest._retry &&
       !originalRequest._skipAuthRefresh &&

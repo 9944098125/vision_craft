@@ -158,11 +158,34 @@ export function loadEnv(rawEnv = process.env) {
   const rawOrigins = config.CLIENT_ORIGIN || config.CLIENT_URL || 'http://localhost:3000';
   const clientOrigins = rawOrigins
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   if (config.NODE_ENV === 'production' && clientOrigins.includes('*')) {
     throw new Error('CLIENT_ORIGIN cannot use a wildcard when production credentials are enabled.');
+  }
+
+  const isLocalOrigin = (url) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(url);
+  const explicitClientUrl = config.CLIENT_URL ? config.CLIENT_URL.trim().replace(/\/+$/, '') : '';
+  const nonLocalOrigin = clientOrigins.find((origin) => origin !== '*' && !isLocalOrigin(origin));
+  const resolvedClientUrl =
+    explicitClientUrl ||
+    nonLocalOrigin ||
+    clientOrigins.find((origin) => origin !== '*') ||
+    'http://localhost:3000';
+
+  if (
+    explicitClientUrl &&
+    !clientOrigins.includes(explicitClientUrl) &&
+    !clientOrigins.includes('*')
+  ) {
+    clientOrigins.push(explicitClientUrl);
+  }
+
+  if (config.NODE_ENV === 'production' && isLocalOrigin(resolvedClientUrl)) {
+    warnings.push(
+      'CLIENT_URL points to localhost in production; verification and password-reset emails will link to localhost. Set CLIENT_URL to your deployed frontend URL.'
+    );
   }
 
   return Object.freeze({
@@ -174,7 +197,7 @@ export function loadEnv(rawEnv = process.env) {
       config.COOKIE_SAME_SITE ?? (config.NODE_ENV === 'production' ? 'none' : 'lax'),
     CLOUDINARY_SECRET: cloudinarySecret,
     CLIENT_ORIGIN: rawOrigins,
-    CLIENT_URL: clientOrigins[0] || 'http://localhost:3000',
+    CLIENT_URL: resolvedClientUrl,
     clientOrigins,
     cookieSecure: config.COOKIE_SECURE ?? config.NODE_ENV === 'production',
     maxUploadSizeBytes: Math.round(config.MAX_UPLOAD_SIZE_MB * 1024 * 1024),

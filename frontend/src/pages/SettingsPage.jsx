@@ -2,7 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
-import { Cloud, Database, Lock, RefreshCw, Server, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  Cloud,
+  Database,
+  Eye,
+  EyeOff,
+  Lock,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import {
   Badge,
   Button,
@@ -10,6 +20,7 @@ import {
   CardBody,
   CardHeader,
   ErrorState,
+  IconButton,
   Input,
   Skeleton,
   StatusBadge,
@@ -19,7 +30,7 @@ import { PAGE_TRANSITION } from '@/constants/motion';
 import { changePasswordRequest, resendVerificationRequest } from '@/services/authService';
 import { fetchApiHealth } from '@/services/healthService';
 import { setApiConnected, setApiError, setApiLoading } from '@/store/slices/appSlice';
-import { logoutAllDevices, logoutUser } from '@/store/slices/authSlice';
+import { clearSession, logoutAllDevices } from '@/store/slices/authSlice';
 import { useNotification } from '@/hooks/useNotification';
 import { formatUptime } from '@/utils/formatters';
 import { SettingsPreferencesPanel } from '@/features/settings/SettingsPreferencesPanel';
@@ -41,7 +52,11 @@ export function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [pwError, setPwError] = useState('');
+  const [pwFieldErrors, setPwFieldErrors] = useState({});
   const [pwSaving, setPwSaving] = useState(false);
   const [resending, setResending] = useState(false);
   const [latestDevToken, setLatestDevToken] = useState(devVerificationToken || '');
@@ -76,15 +91,25 @@ export function SettingsPage() {
   const handleChangePassword = async (event) => {
     event.preventDefault();
     setPwError('');
+    setPwFieldErrors({});
     if (!currentPassword || !newPassword || !confirmPassword) {
       setPwError('All password fields are required.');
       return;
     }
     if (newPassword !== confirmPassword) {
+      setPwFieldErrors({ confirmPassword: 'New passwords do not match.' });
       setPwError('New passwords do not match.');
       return;
     }
+    if (currentPassword === newPassword) {
+      setPwFieldErrors({
+        newPassword: 'New password must be different from your current password.',
+      });
+      setPwError('New password must be different from your current password.');
+      return;
+    }
     if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      setPwFieldErrors({ newPassword: 'Use at least 8 characters with a letter and a number.' });
       setPwError('Use at least 8 characters with a letter and a number.');
       return;
     }
@@ -99,10 +124,20 @@ export function SettingsPage() {
         'Password changed. Please sign in again with your new password.',
         'Security updated'
       );
-      await dispatch(logoutUser());
+      dispatch(clearSession());
       navigate('/login', { replace: true });
     } catch (err) {
-      setPwError(err?.message || 'Could not update password.');
+      const serverErrors = Array.isArray(err?.errors) ? err.errors : [];
+      if (serverErrors.length > 0) {
+        const mapped = {};
+        for (const item of serverErrors) {
+          if (item.field && item.message) mapped[item.field] = item.message;
+        }
+        setPwFieldErrors(mapped);
+        setPwError(serverErrors[0]?.message || err?.message || 'Could not update password.');
+      } else {
+        setPwError(err?.message || 'Could not update password.');
+      }
     } finally {
       setPwSaving(false);
     }
@@ -237,32 +272,99 @@ export function SettingsPage() {
 
               <Input
                 label="Current password"
-                type="password"
+                type={showCurrentPassword ? 'text' : 'password'}
+                name="currentPassword"
                 autoComplete="current-password"
                 value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  if (pwFieldErrors.currentPassword) {
+                    setPwFieldErrors((prev) => ({ ...prev, currentPassword: '' }));
+                  }
+                  if (pwError) setPwError('');
+                }}
+                error={pwFieldErrors.currentPassword}
                 leftIcon={<Lock className="h-4 w-4" />}
+                rightElement={
+                  <IconButton
+                    label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+                    size="sm"
+                    onClick={() => setShowCurrentPassword((prev) => !prev)}
+                  >
+                    {showCurrentPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </IconButton>
+                }
                 required
               />
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <Input
                   label="New password"
-                  type="password"
+                  type={showNewPassword ? 'text' : 'password'}
+                  name="newPassword"
                   autoComplete="new-password"
                   placeholder="8+ chars, letter & number"
                   value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    if (pwFieldErrors.newPassword) {
+                      setPwFieldErrors((prev) => ({ ...prev, newPassword: '' }));
+                    }
+                    if (pwError) setPwError('');
+                  }}
+                  error={pwFieldErrors.newPassword}
                   leftIcon={<Lock className="h-4 w-4" />}
+                  rightElement={
+                    <IconButton
+                      label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                      size="sm"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                    >
+                      {showNewPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </IconButton>
+                  }
                   required
                 />
                 <Input
                   label="Confirm new password"
-                  type="password"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  name="confirmPassword"
                   autoComplete="new-password"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (pwFieldErrors.confirmPassword) {
+                      setPwFieldErrors((prev) => ({ ...prev, confirmPassword: '' }));
+                    }
+                    if (pwError) setPwError('');
+                  }}
+                  error={pwFieldErrors.confirmPassword}
                   leftIcon={<Lock className="h-4 w-4" />}
+                  rightElement={
+                    <IconButton
+                      label={
+                        showConfirmPassword
+                          ? 'Hide confirm new password'
+                          : 'Show confirm new password'
+                      }
+                      size="sm"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </IconButton>
+                  }
                   required
                 />
               </div>

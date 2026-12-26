@@ -97,4 +97,42 @@ describe('Environment configuration validation', () => {
       /CLIENT_ORIGIN cannot use a wildcard/
     );
   });
+
+  it('prefers explicit CLIENT_URL or non-localhost origin for email links and strips trailing slashes', () => {
+    const withExplicit = loadEnv({
+      NODE_ENV: 'production',
+      MONGODB_URI: 'mongodb+srv://user:pass@cluster.example.net/visioncraft',
+      JWT_ACCESS_SECRET: 'access-secret-placeholder',
+      JWT_REFRESH_SECRET: 'refresh-secret-placeholder',
+      CLIENT_ORIGIN: 'http://localhost:3000',
+      CLIENT_URL: 'https://visioncraft.vercel.app/',
+    });
+    assert.equal(withExplicit.CLIENT_URL, 'https://visioncraft.vercel.app');
+    assert.equal(withExplicit.clientOrigins.includes('https://visioncraft.vercel.app'), true);
+
+    const withMultipleOrigins = loadEnv({
+      NODE_ENV: 'production',
+      MONGODB_URI: 'mongodb+srv://user:pass@cluster.example.net/visioncraft',
+      JWT_ACCESS_SECRET: 'access-secret-placeholder',
+      JWT_REFRESH_SECRET: 'refresh-secret-placeholder',
+      CLIENT_ORIGIN: 'http://localhost:3000, https://visioncraft.vercel.app/',
+    });
+    assert.equal(withMultipleOrigins.CLIENT_URL, 'https://visioncraft.vercel.app');
+    assert.deepEqual(withMultipleOrigins.clientOrigins, [
+      'http://localhost:3000',
+      'https://visioncraft.vercel.app',
+    ]);
+
+    const warnOnLocalProd = loadEnv({
+      NODE_ENV: 'production',
+      MONGODB_URI: 'mongodb+srv://user:pass@cluster.example.net/visioncraft',
+      JWT_ACCESS_SECRET: 'access-secret-placeholder',
+      JWT_REFRESH_SECRET: 'refresh-secret-placeholder',
+      CLIENT_ORIGIN: 'http://localhost:3000',
+    });
+    assert.equal(
+      warnOnLocalProd.warnings.some((w) => w.includes('CLIENT_URL points to localhost')),
+      true
+    );
+  });
 });

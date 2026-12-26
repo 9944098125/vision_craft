@@ -196,17 +196,140 @@ describe('SettingsPreferencesPanel', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Settings & Security' })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Current password', { exact: false }), {
-      target: { value: 'current' },
-    });
-    fireEvent.change(screen.getAllByLabelText('New password', { exact: false })[0], {
-      target: { value: 'weak' },
-    });
-    fireEvent.change(screen.getAllByLabelText('New password', { exact: false })[1], {
-      target: { value: 'weak' },
-    });
+    fireEvent.change(
+      screen.getByLabelText('Current password', { exact: false, selector: 'input' }),
+      {
+        target: { value: 'current' },
+      }
+    );
+    fireEvent.change(
+      screen.getByLabelText('New password', {
+        exact: false,
+        selector: 'input[name="newPassword"]',
+      }),
+      {
+        target: { value: 'weak' },
+      }
+    );
+    fireEvent.change(
+      screen.getByLabelText('Confirm new password', {
+        exact: false,
+        selector: 'input[name="confirmPassword"]',
+      }),
+      {
+        target: { value: 'weak' },
+      }
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/at least 8 characters/i);
+    expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent(/at least 8 characters/i);
     expect(settingsApi.changePasswordRequest).not.toHaveBeenCalled();
+  });
+
+  it('toggles visibility on all 3 password fields, rejects reuse, and signs out on success', async () => {
+    const store = configureStore({
+      reducer: { auth: authReducer, notifications: notificationsReducer, app: appReducer },
+      preloadedState: {
+        auth: {
+          user: USER,
+          accessToken: 'memory-only-access',
+          isAuthenticated: true,
+          initialized: true,
+          loading: false,
+          error: null,
+          devVerificationToken: null,
+        },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/settings']}>
+          <Routes>
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/login" element={<div>Login Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+
+    const cur = screen.getByLabelText('Current password', {
+      exact: false,
+      selector: 'input[name="currentPassword"]',
+    });
+    const next = screen.getByLabelText('New password', {
+      exact: false,
+      selector: 'input[name="newPassword"]',
+    });
+    const conf = screen.getByLabelText('Confirm new password', {
+      exact: false,
+      selector: 'input[name="confirmPassword"]',
+    });
+
+    // Visibility toggles
+    fireEvent.click(screen.getByRole('button', { name: /show current password/i }));
+    fireEvent.click(screen.getByRole('button', { name: /show new password/i }));
+    fireEvent.click(screen.getByRole('button', { name: /show confirm new password/i }));
+    expect(cur).toHaveAttribute('type', 'text');
+    expect(next).toHaveAttribute('type', 'text');
+    expect(conf).toHaveAttribute('type', 'text');
+
+    // Reject reusing current password
+    fireEvent.change(cur, { target: { value: 'OldPass123!' } });
+    fireEvent.change(next, { target: { value: 'OldPass123!' } });
+    fireEvent.change(conf, { target: { value: 'OldPass123!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+    expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent(/must be different/i);
+    expect(settingsApi.changePasswordRequest).not.toHaveBeenCalled();
+
+    // Server VALIDATION_ERROR surfaces the specific message instead of "Request validation failed"
+    settingsApi.changePasswordRequest.mockRejectedValueOnce({
+      status: 422,
+      code: 'VALIDATION_ERROR',
+      message: 'Request validation failed',
+      errors: [
+        {
+          location: 'body',
+          field: 'newPassword',
+          message: 'New password must be different from your current password',
+        },
+      ],
+    });
+    fireEvent.change(cur, { target: { value: 'ServerOld123!' } });
+    fireEvent.change(next, { target: { value: 'NewPass456!' } });
+    fireEvent.change(conf, { target: { value: 'NewPass456!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+    await waitFor(() => {
+      expect(
+        screen.getAllByText('New password must be different from your current password').length
+      ).toBeGreaterThan(0);
+    });
+    expect(screen.queryByText('Request validation failed')).not.toBeInTheDocument();
+
+    // Server wrong-password error surfaces field error cleanly without logging out
+    settingsApi.changePasswordRequest.mockRejectedValueOnce({
+      status: 401,
+      code: 'INVALID_CREDENTIALS',
+      message: 'Current password is incorrect',
+      errors: [{ field: 'currentPassword', message: 'Current password is incorrect' }],
+    });
+    fireEvent.change(next, { target: { value: 'NewPass456!' } });
+    fireEvent.change(conf, { target: { value: 'NewPass456!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+    expect((await screen.findAllByText('Current password is incorrect')).length).toBeGreaterThan(0);
+    expect(store.getState().auth.isAuthenticated).toBe(true);
+
+    // Success clears session & redirects to /login without extra logout call
+    settingsApi.changePasswordRequest.mockResolvedValueOnce({ data: { revokedSessions: 1 } });
+    fireEvent.change(cur, { target: { value: 'RightPass123!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+    await waitFor(() => {
+      expect(settingsApi.changePasswordRequest).toHaveBeenLastCalledWith({
+        currentPassword: 'RightPass123!',
+        newPassword: 'NewPass456!',
+        confirmPassword: 'NewPass456!',
+      });
+      expect(screen.getByText('Login Page')).toBeInTheDocument();
+    });
+    expect(store.getState().auth.isAuthenticated).toBe(false);
+    expect(settingsApi.logoutRequest).not.toHaveBeenCalled();
   });
 });

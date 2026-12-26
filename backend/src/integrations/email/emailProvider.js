@@ -75,8 +75,13 @@ export function getEmailProviderStatus() {
   };
 }
 
+function buildClientLink(pathname, token) {
+  const baseUrl = (env.CLIENT_URL || '').replace(/\/+$/, '');
+  return `${baseUrl}${pathname}?token=${encodeURIComponent(token)}`;
+}
+
 export async function sendPasswordResetEmail({ to, resetToken }) {
-  const resetUrl = `${env.CLIENT_URL}/reset-password?token=${encodeURIComponent(resetToken)}`;
+  const resetUrl = buildClientLink('/reset-password', resetToken);
   return deliverEmail({
     to,
     subject: 'Reset your VisionCraft password',
@@ -93,7 +98,7 @@ export async function sendPasswordResetEmail({ to, resetToken }) {
 }
 
 export async function sendVerificationEmail({ to, verificationToken }) {
-  const verifyUrl = `${env.CLIENT_URL}/verify-email?token=${encodeURIComponent(verificationToken)}`;
+  const verifyUrl = buildClientLink('/verify-email', verificationToken);
   return deliverEmail({
     to,
     subject: 'Verify your VisionCraft email address',
