@@ -130,6 +130,7 @@ export function VisionEditor({ boardId }) {
   };
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false);
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
@@ -849,7 +850,11 @@ export function VisionEditor({ boardId }) {
         {/* Desktop Right Properties Panel */}
         {!previewMode && (
           <div className="hidden xl:flex">
-            <EditorPropertiesPanel {...propertiesProps} />
+            <EditorPropertiesPanel
+              {...propertiesProps}
+              collapsed={rightPanelCollapsed}
+              onToggleCollapse={() => setRightPanelCollapsed((c) => !c)}
+            />
           </div>
         )}
       </div>

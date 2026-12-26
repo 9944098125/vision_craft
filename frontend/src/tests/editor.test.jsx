@@ -310,6 +310,12 @@ describe('VisionEditor UI integration', () => {
     expect(screen.getByLabelText('Tool categories').className).toContain('w-[72px]');
     expect(screen.getByLabelText('Properties panel').className).toContain('w-[350px]');
 
+    // Right sidebar collapse/expand toggle mirrors left sidebar
+    fireEvent.click(screen.getByRole('button', { name: /collapse properties panel/i }));
+    expect(screen.getByLabelText('Properties panel').className).toContain('w-[44px]');
+    fireEvent.click(screen.getByRole('button', { name: /expand properties panel/i }));
+    expect(screen.getByLabelText('Properties panel').className).toContain('w-[350px]');
+
     // Responsive Media Library button wraps safely
     const mediaBtn = screen.getByRole('button', { name: /choose from media library/i });
     expect(mediaBtn.className).toContain('whitespace-normal');
