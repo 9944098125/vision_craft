@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MainLayout } from '@/layouts/MainLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { AppLayout } from '@/layouts/AppLayout';
@@ -69,6 +69,7 @@ export function AppRoutes() {
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/board" element={<Navigate to="/boards" replace />} />
               <Route path="/boards" element={<BoardsPage />} />
               <Route path="/boards/:boardId" element={<BoardDetailPage />} />
               <Route path="/boards/:boardId/discover" element={<VisionDiscoveryPage />} />
@@ -81,6 +82,9 @@ export function AppRoutes() {
 
             {/* Full-viewport Interactive Vision Board Editor (Prompt 08) */}
             <Route path="/boards/:boardId/editor" element={<VisionEditorPage />} />
+
+            {/* Redirect legacy /editor/new to real board creation modal */}
+            <Route path="/editor/new" element={<Navigate to="/boards?create=1" replace />} />
 
             {/* Dedicated full-viewport editor layout shell (sample previews + legacy links) */}
             <Route path="/editor/:boardId" element={<EditorShellPage />} />

@@ -176,12 +176,12 @@ export function AppLayout() {
             <IconButton
               label="Create new board"
               variant="primary"
-              onClick={() => navigate('/editor/new')}
+              onClick={() => navigate('/boards?create=1')}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
             </IconButton>
           ) : (
-            <Link to="/editor/new" className="block">
+            <Link to="/boards?create=1" className="block">
               <Button variant="primary" size="md" fullWidth leftIcon={<Plus className="h-4 w-4" />}>
                 New board
               </Button>
@@ -219,7 +219,7 @@ export function AppLayout() {
       >
         <div className="flex h-full flex-col">
           <div className="px-4 pt-4">
-            <Link to="/editor/new" onClick={() => setMobileMenuOpen(false)}>
+            <Link to="/boards?create=1" onClick={() => setMobileMenuOpen(false)}>
               <Button variant="primary" size="lg" fullWidth leftIcon={<Plus className="h-4 w-4" />}>
                 New board
               </Button>

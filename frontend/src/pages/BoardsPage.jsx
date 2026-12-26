@@ -79,6 +79,16 @@ export function BoardsPage() {
   const [boardToDelete, setBoardToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  const shouldOpenCreate = searchParams.get('create') === '1';
+
+  useEffect(() => {
+    if (!shouldOpenCreate) return;
+    setCreateOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('create');
+    setSearchParams(next, { replace: true });
+  }, [shouldOpenCreate, searchParams, setSearchParams]);
+
   const defaultTargetYear = user?.preferences?.defaultTargetYear || 2027;
 
   useEffect(() => {
@@ -413,7 +423,7 @@ export function BoardsPage() {
                 timeZone={user?.preferences?.timezone}
                 viewMode="list"
                 onOpen={(b, target) =>
-                  navigate(target === 'goals' ? `/boards/${b._id}` : `/editor/${b._id}`)
+                  navigate(target === 'goals' ? `/boards/${b._id}` : `/boards/${b._id}/editor`)
                 }
                 onEdit={(b) => setEditingBoard(b)}
                 onDuplicate={handleDuplicate}
