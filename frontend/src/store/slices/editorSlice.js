@@ -271,6 +271,20 @@ const editorSlice = createSlice({
     clearRevisionPreview(state) {
       state.revisionPreview = null;
     },
+    syncBoardMetadata(state, action) {
+      const updated = action.payload || {};
+      if (state.board) {
+        state.board = {
+          ...state.board,
+          ...(updated.title !== undefined ? { title: updated.title } : {}),
+          ...(updated.description !== undefined ? { description: updated.description } : {}),
+          ...(updated.targetYear !== undefined ? { targetYear: updated.targetYear } : {}),
+        };
+      }
+      if (typeof updated.revision === 'number' && updated.revision > 0) {
+        state.serverVersion = updated.revision;
+      }
+    },
     setPreviewMode(state, action) {
       state.previewMode = Boolean(action.payload);
       if (state.previewMode) state.selectedIds = [];
@@ -699,6 +713,7 @@ export const {
   clearConflict,
   applyRecoveryDraft,
   clearRevisionPreview,
+  syncBoardMetadata,
   setPreviewMode,
   setZoom,
   setPan,

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Badge, Button, IconButton, Input, Select, Textarea } from '@/components/ui';
 import {
+  clearAiError,
   deleteSavedPrompt,
   fetchAiStatus,
   fetchAiUsage,
@@ -20,6 +21,7 @@ import {
   runAiFeature,
   saveAiPrompt,
 } from '@/store/slices/aiSlice';
+import { COLOR_PALETTES, TYPOGRAPHY_PAIRINGS } from '@/features/templates/designPresets';
 import { cn } from '@/utils/cn';
 import {
   AI_ASPECT_RATIO_OPTIONS,
@@ -212,7 +214,11 @@ export function EditorAiPanel({
             type="button"
             role="tab"
             aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
+            onClick={() => {
+              setLocalError('');
+              dispatch(clearAiError());
+              setTab(t.id);
+            }}
             className={cn(
               'vc-focus-ring shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition',
               tab === t.id
@@ -557,7 +563,10 @@ export function EditorAiPanel({
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() => onApplyPalette?.(p.id)}
+                        onClick={() => {
+                          const full = COLOR_PALETTES.find((item) => item.id === p.id) || p;
+                          onApplyPalette?.(full);
+                        }}
                       >
                         Apply
                       </Button>
@@ -579,7 +588,10 @@ export function EditorAiPanel({
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() => onApplyTypography?.(t.id)}
+                        onClick={() => {
+                          const full = TYPOGRAPHY_PAIRINGS.find((item) => item.id === t.id) || t;
+                          onApplyTypography?.(full);
+                        }}
                       >
                         Apply
                       </Button>

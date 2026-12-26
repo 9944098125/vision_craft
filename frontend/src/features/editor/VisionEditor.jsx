@@ -29,6 +29,7 @@ import {
   setPreviewMode,
   setSaveStatus,
   setZoom,
+  syncBoardMetadata,
   undo,
   updateCanvasSettings,
   updateElement,
@@ -53,6 +54,7 @@ import { EditorPropertiesPanel } from './EditorPropertiesPanel';
 import { EditorSidebar } from './EditorSidebar';
 import { EditorToolbar } from './EditorToolbar';
 import { RevisionHistoryDrawer } from './RevisionHistoryDrawer';
+import { COLOR_PALETTES, TYPOGRAPHY_PAIRINGS } from '@/features/templates/designPresets';
 import {
   buildSavePayload,
   createImageElementFromAsset,
@@ -674,17 +676,23 @@ export function VisionEditor({ boardId }) {
     },
     designSettings,
     onApplyPalette: (palette, scope) => {
-      dispatch(applyPalette({ palette, scope }));
+      const resolved =
+        typeof palette === 'string' ? COLOR_PALETTES.find((p) => p.id === palette) : palette;
+      if (!resolved) return;
+      dispatch(applyPalette({ palette: resolved, scope }));
       notification.info(
         scope === 'selected'
-          ? `Applied "${palette.name}" to selected elements.`
-          : `Applied "${palette.name}" palette to board.`,
+          ? `Applied "${resolved.name}" to selected elements.`
+          : `Applied "${resolved.name}" palette to board.`,
         'Palette updated'
       );
     },
     onApplyTypography: (pairing, scope) => {
-      dispatch(applyTypography({ pairing, scope }));
-      notification.info(`Applied "${pairing.name}" typography.`, 'Typography updated');
+      const resolved =
+        typeof pairing === 'string' ? TYPOGRAPHY_PAIRINGS.find((t) => t.id === pairing) : pairing;
+      if (!resolved) return;
+      dispatch(applyTypography({ pairing: resolved, scope }));
+      notification.info(`Applied "${resolved.name}" typography.`, 'Typography updated');
     },
     onApplyLayout: (presetId) => {
       dispatch(applyLayoutPreset({ presetId }));
@@ -696,24 +704,25 @@ export function VisionEditor({ boardId }) {
     boardTitle: board?.title || '',
     selectedElement: selectedElements.length === 1 ? selectedElements[0] : null,
     onInsertAiText: (text, fontSize = 22) => {
-      if (!text?.trim()) return;
-      dispatch(
-        addElement({
-          type: 'text',
-          width: 420,
-          height: fontSize >= 36 ? 90 : 120,
-          content: { text: text.trim() },
-          styles: {
-            fontFamily: designSettings?.fontFamily || 'Poppins',
-            fontSize,
-            fontWeight: fontSize >= 36 ? 800 : 600,
-            color: '#1C1917',
-            textAlign: 'left',
-          },
-          metadata: { label: text.trim().slice(0, 22), aiGenerated: true },
-        })
-      );
-      notification.success('Inserted AI text onto your canvas. Use Undo anytime.', 'Text added');
+      const clean = text?.trim();
+      if (!clean) return;
+      const preset = {
+        label: clean.slice(0, 22),
+        sample: clean,
+        width: 420,
+        height: fontSize >= 36 ? 96 : 120,
+        styles: {
+          fontFamily: designSettings?.fontFamily || 'Poppins',
+          fontSize,
+          fontWeight: fontSize >= 36 ? 800 : 600,
+          color: '#1C1917',
+          textAlign: 'left',
+        },
+      };
+      const el = createTextElementFromPreset(preset, canvasSettings, elements.length);
+      el.metadata = { ...(el.metadata || {}), aiGenerated: true };
+      dispatch(addElement(el));
+      notification.success('Inserted AI text onto your canvas. Autosaving…', 'Text added');
     },
     onReplaceSelectedAiText: (text) => {
       const target = selectedElements.length === 1 ? selectedElements[0] : null;
@@ -724,14 +733,20 @@ export function VisionEditor({ boardId }) {
           patch: { content: { text: text.trim() }, metadata: { aiGenerated: true } },
         })
       );
-      notification.success('Updated selected text element. Use Undo anytime.', 'Text updated');
+      notification.success('Updated selected text element. Autosaving…', 'Text updated');
     },
     onUpdateBoardMeta: async (patch) => {
       try {
-        await updateBoardRequest(boardId, patch);
-        notification.success('Board details updated.', 'Saved');
-      } catch {
-        notification.error('Could not update board details.', 'Update failed');
+        const res = await updateBoardRequest(boardId, {
+          ...patch,
+          expectedRevision: serverVersion,
+        });
+        if (res?.data?.board) {
+          dispatch(syncBoardMetadata(res.data.board));
+        }
+        notification.success('Board details saved.', 'Saved');
+      } catch (err) {
+        notification.error(err?.message || 'Could not update board details.', 'Update failed');
       }
     },
     onApplyTemplateById: async (templateId) => {

@@ -201,7 +201,7 @@ export function createTextAiProvider({ config = env, fetchImpl = globalThis.fetc
         ? Math.min(maxOutputTokens, Math.max(100, Number(maxTokens) || maxOutputTokens))
         : maxOutputTokens;
 
-      const sendRequest = async (includeResponseFormat) => {
+      const sendRequest = async ({ includeResponseFormat = true, disableReasoning = true }) => {
         const payload = {
           model: resolved.model,
           temperature,
@@ -214,6 +214,10 @@ export function createTextAiProvider({ config = env, fetchImpl = globalThis.fetc
         if (includeResponseFormat) {
           payload.response_format = { type: 'json_object' };
         }
+        // Disable hidden chain-of-thought on reasoning-capable OpenRouter models so JSON isn't truncated and responses are 5-6x faster
+        if (disableReasoning && resolved.provider === 'openrouter') {
+          payload.reasoning = { enabled: false };
+        }
         return fetchImpl(`${resolved.baseUrl}/chat/completions`, {
           method: 'POST',
           headers,
@@ -223,8 +227,11 @@ export function createTextAiProvider({ config = env, fetchImpl = globalThis.fetc
       };
 
       try {
-        let response = await sendRequest(true);
+        let includeResponseFormat = true;
+        let disableReasoning = true;
+        let response = await sendRequest({ includeResponseFormat, disableReasoning });
 
+        // Retry once cleanly if a model rejects json_object response_format or reasoning param with HTTP 400
         if (response.status === 400) {
           const errorText = await response.text().catch(() => '');
           const lowered = errorText.toLowerCase();
@@ -239,8 +246,17 @@ export function createTextAiProvider({ config = env, fetchImpl = globalThis.fetc
               'AI_VISION_UNSUPPORTED'
             );
           }
+          let shouldRetry = false;
+          if (lowered.includes('reasoning')) {
+            disableReasoning = false;
+            shouldRetry = true;
+          }
           if (lowered.includes('response_format') || lowered.includes('json_object')) {
-            response = await sendRequest(false);
+            includeResponseFormat = false;
+            shouldRetry = true;
+          }
+          if (shouldRetry) {
+            response = await sendRequest({ includeResponseFormat, disableReasoning });
           } else {
             throw mapProviderHttpError(response.status, resolved.provider);
           }
@@ -251,7 +267,16 @@ export function createTextAiProvider({ config = env, fetchImpl = globalThis.fetc
         }
 
         const body = await response.json();
-        const rawText = body?.choices?.[0]?.message?.content;
+        const choice = body?.choices?.[0];
+        if (choice?.finish_reason === 'length' && !choice?.message?.content?.trim()) {
+          throw new ApiError(
+            HTTP_STATUS.BAD_GATEWAY,
+            'AI ran out of output space before finishing. Please try a shorter request or regenerate.',
+            [],
+            'AI_TRUNCATED_OUTPUT'
+          );
+        }
+        const rawText = choice?.message?.content;
         const parsed = parseJsonContent(rawText);
 
         const inputTokens = Math.max(0, Number(body?.usage?.prompt_tokens) || 0);
