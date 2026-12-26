@@ -39,10 +39,7 @@ const envSchema = z.object({
   JWT_REFRESH_REMEMBER_EXPIRES_IN: z.preprocess(emptyToUndefined, z.string().trim().default('30d')),
 
   COOKIE_DOMAIN: optionalString,
-  COOKIE_SAME_SITE: z.preprocess(
-    emptyToUndefined,
-    z.enum(['lax', 'strict', 'none']).default('lax')
-  ),
+  COOKIE_SAME_SITE: z.preprocess(emptyToUndefined, z.enum(['lax', 'strict', 'none']).optional()),
   COOKIE_SECURE: z.preprocess((value) => {
     if (value === '' || value === undefined) return undefined;
     if (typeof value === 'boolean') return value;
@@ -170,6 +167,11 @@ export function loadEnv(rawEnv = process.env) {
 
   return Object.freeze({
     ...config,
+    // Vercel and Railway use different sites, so production refresh cookies
+    // must opt into cross-site delivery. `cookieSecure` defaults to true in
+    // production below, as required by browsers for SameSite=None.
+    COOKIE_SAME_SITE:
+      config.COOKIE_SAME_SITE ?? (config.NODE_ENV === 'production' ? 'none' : 'lax'),
     CLOUDINARY_SECRET: cloudinarySecret,
     CLIENT_ORIGIN: rawOrigins,
     CLIENT_URL: clientOrigins[0] || 'http://localhost:3000',

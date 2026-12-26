@@ -2,7 +2,7 @@
 
 VisionCraft is a creative vision board creation platform where users discover their goals, transform them into visual scenes, collect images, compose interactive vision boards, customize designs, export their creations, and share them publicly or privately.
 
-> **Status:** Prompts 01–12 complete (Foundation, Design System, Database, Auth, Dashboard & Boards, Vision Discovery, Cloudinary Media Library, Interactive Editor, Templates & Design Customization, Autosave / Draft Recovery / Revision Management, Optional AI Assistance, and Multi-Format Export System). Public/private sharing will be built in subsequent phases.
+> **Status:** Core application features, public/private sharing, user settings, and application security work are implemented. Production readiness still depends on deployment configuration and live workflow verification.
 
 ---
 
@@ -108,16 +108,16 @@ VisionCraft/
 
 ### Frontend
 
-| Module                                          | Responsibility                                                                                                                      |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `services/apiClient.js`                         | Single Axios instance configured from `VITE_API_BASE_URL`, request guard, normalized error responses, and future JWT interceptors.  |
-| `services/healthService.js`                     | API health-check module consuming `apiClient` and `API_ENDPOINTS`.                                                                  |
-| `store/`                                        | Redux Toolkit store with `app` (API connectivity state) and `notifications` (toast queue) slices; future feature slices mount here. |
-| `routes/AppRoutes.jsx`                          | Central React Router table separating public, authenticated, and shared board routes.                                               |
-| `components/common/ErrorBoundary.jsx`           | Global React render-error fallback.                                                                                                 |
-| `components/feedback/NotificationContainer.jsx` | Animated toast notification viewport driven by Redux state.                                                                         |
-| `layouts/MainLayout.jsx`                        | Consistent chrome (Header, Footer, main slot) for pages.                                                                            |
-| `features/`                                     | Reserved for vertical feature modules in later prompts (auth, discovery, boards, editor, exports, sharing, AI).                     |
+| Module                                          | Responsibility                                                                                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `services/apiClient.js`                         | Single Axios instance configured from `VITE_API_BASE_URL`, request guard, normalized errors, and authentication/refresh interceptors. |
+| `services/healthService.js`                     | API health-check module consuming `apiClient` and `API_ENDPOINTS`.                                                                    |
+| `store/`                                        | Redux Toolkit store with `app` (API connectivity state) and `notifications` (toast queue) slices; future feature slices mount here.   |
+| `routes/AppRoutes.jsx`                          | Central React Router table separating public, authenticated, and shared board routes.                                                 |
+| `components/common/ErrorBoundary.jsx`           | Global React render-error fallback.                                                                                                   |
+| `components/feedback/NotificationContainer.jsx` | Animated toast notification viewport driven by Redux state.                                                                           |
+| `layouts/MainLayout.jsx`                        | Consistent chrome (Header, Footer, main slot) for pages.                                                                              |
+| `features/`                                     | Reserved for vertical feature modules in later prompts (auth, discovery, boards, editor, exports, sharing, AI).                       |
 
 ### Backend
 
@@ -162,32 +162,53 @@ VisionCraft intentionally uses **one single `.env` file** located at `backend/.e
 
 ### Keys in `backend/.env`
 
-| Variable                   | Required                             | Purpose                                                                       |
-| -------------------------- | ------------------------------------ | ----------------------------------------------------------------------------- |
-| `PORT`                     | No (default `5000`)                  | HTTP listen port.                                                             |
-| `NODE_ENV`                 | No (default `development`)           | `development`, `test`, or `production`.                                       |
-| `MONGODB_URI`              | Production only                      | MongoDB Atlas or local connection string.                                     |
-| `CLIENT_ORIGIN`            | No (default `http://localhost:3000`) | Comma-separated CORS allowed origins; wildcard is rejected in production.     |
-| `VITE_API_BASE_URL`        | Frontend                             | Base URL for all frontend API requests (e.g. `http://localhost:5000/api/v1`). |
-| `JWT_ACCESS_SECRET`        | Production only                      | Signing secret for access tokens.                                             |
-| `JWT_REFRESH_SECRET`       | Production only                      | Signing secret for refresh tokens.                                            |
-| `JWT_ACCESS_EXPIRES_IN`    | No (default `15m`)                   | Access token lifetime.                                                        |
-| `JWT_REFRESH_EXPIRES_IN`   | No (default `7d`)                    | Refresh token lifetime.                                                       |
-| `CLOUDINARY_CLOUD_NAME`    | Configured                           | Cloudinary account cloud name.                                                |
-| `CLOUDINARY_UPLOAD_PRESET` | Configured                           | Cloudinary upload preset name.                                                |
-| `CLOUDINARY_API_KEY`       | Configured                           | Cloudinary API key.                                                           |
-| `CLOUDINARY_SECRET`        | Configured                           | Cloudinary API secret.                                                        |
-| `AI_ENABLED`               | Optional (`false`)                   | Master switch for backend text AI features.                                   |
-| `AI_PROVIDER`              | Optional (`openrouter`)              | Active AI text provider (`openrouter`, `custom`).                             |
-| `OPEN_ROUTER_API_KEY`      | Configured                           | OpenRouter API key.                                                           |
-| `OPENROUTER_MODEL`         | Optional                             | OpenRouter model slug.                                                        |
-| `OPENROUTER_BASE_URL`      | Optional                             | Defaults to `https://openrouter.ai/api/v1`.                                   |
-| `IMAGE_GEN_ENABLED`        | Optional (`false`)                   | Master switch for optional image generation.                                  |
-| `IMAGE_GEN_PROVIDER`       | Optional                             | Provider identifier for image generation.                                     |
-| `IMAGE_GEN_API_KEY`        | Optional                             | Provider API key.                                                             |
-| `IMAGE_GEN_MODEL`          | Optional                             | Model identifier for image generation.                                        |
+| Variable                   | Required                             | Purpose                                                                               |
+| -------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------- |
+| `PORT`                     | No (default `5000`)                  | HTTP listen port.                                                                     |
+| `NODE_ENV`                 | No (default `development`)           | `development`, `test`, or `production`.                                               |
+| `MONGODB_URI`              | Production only                      | MongoDB Atlas or local connection string.                                             |
+| `CLIENT_ORIGIN`            | No (default `http://localhost:3000`) | Comma-separated CORS allowed origins; wildcard is rejected in production.             |
+| `COOKIE_SAME_SITE`         | No                                   | Defaults to `lax` locally and `none` in production for cross-site refresh cookies.    |
+| `COOKIE_SECURE`            | No                                   | Defaults to `true` in production and `false` elsewhere. Required for `SameSite=none`. |
+| `VITE_API_BASE_URL`        | Frontend                             | Base URL for all frontend API requests (e.g. `http://localhost:5000/api/v1`).         |
+| `JWT_ACCESS_SECRET`        | Production only                      | Signing secret for access tokens.                                                     |
+| `JWT_REFRESH_SECRET`       | Production only                      | Signing secret for refresh tokens.                                                    |
+| `JWT_ACCESS_EXPIRES_IN`    | No (default `15m`)                   | Access token lifetime.                                                                |
+| `JWT_REFRESH_EXPIRES_IN`   | No (default `7d`)                    | Refresh token lifetime.                                                               |
+| `CLOUDINARY_CLOUD_NAME`    | Configured                           | Cloudinary account cloud name.                                                        |
+| `CLOUDINARY_UPLOAD_PRESET` | Configured                           | Cloudinary upload preset name.                                                        |
+| `CLOUDINARY_API_KEY`       | Configured                           | Cloudinary API key.                                                                   |
+| `CLOUDINARY_SECRET`        | Configured                           | Cloudinary API secret.                                                                |
+| `AI_ENABLED`               | Optional (`false`)                   | Master switch for backend text AI features.                                           |
+| `AI_PROVIDER`              | Optional (`openrouter`)              | Active AI text provider (`openrouter`, `custom`).                                     |
+| `OPEN_ROUTER_API_KEY`      | Configured                           | OpenRouter API key.                                                                   |
+| `OPENROUTER_MODEL`         | Optional                             | OpenRouter model slug.                                                                |
+| `OPENROUTER_BASE_URL`      | Optional                             | Defaults to `https://openrouter.ai/api/v1`.                                           |
+| `IMAGE_GEN_ENABLED`        | Optional (`false`)                   | Master switch for optional image generation.                                          |
+| `IMAGE_GEN_PROVIDER`       | Optional                             | Provider identifier for image generation.                                             |
+| `IMAGE_GEN_API_KEY`        | Optional                             | Provider API key.                                                                     |
+| `IMAGE_GEN_MODEL`          | Optional                             | Model identifier for image generation.                                                |
 
 ---
+
+### Production deployment (Vercel + Railway)
+
+| Service         | Setting             | Value or handling                                               |
+| --------------- | ------------------- | --------------------------------------------------------------- |
+| Vercel frontend | Production URL      | `https://frontend-plum-zeta-97.vercel.app`                      |
+| Vercel frontend | `VITE_API_BASE_URL` | `https://visioncraft-production-281c3fe8.up.railway.app/api/v1` |
+| Railway backend | Backend URL         | `https://visioncraft-production-281c3fe8.up.railway.app`        |
+| Railway backend | `CLIENT_ORIGIN`     | `https://frontend-plum-zeta-97.vercel.app` (no trailing slash)  |
+
+`VITE_API_BASE_URL` is intentionally public and must be a Vercel **Config** variable, not a Secret. Vite embeds `VITE_*` values in the browser bundle. Set it for the Production environment and redeploy after changing it; changing a Vercel variable does not rewrite an already-built deployment. Do not add `VITE_API_BASE_URL` to `frontend/.env`: this repository reads local Vite variables from the gitignored `backend/.env` via `frontend/vite.config.js`, while production values belong in Vercel.
+
+The API client treats `VITE_API_BASE_URL` as the complete API prefix and service paths begin at `/auth`, `/boards`, `/media`, and so on. Do not append another `/api/v1` in frontend services. If the value is missing, requests fail through the API client's configuration guard rather than falling back to localhost.
+
+Configure `CLIENT_ORIGIN` and server-only settings in Railway. The cross-site Vercel-to-Railway refresh cookie uses `SameSite=None; Secure` in production; the backend defaults `COOKIE_SAME_SITE` to `none` and secure cookies to enabled in production. Do not override these with `lax` or `COOKIE_SECURE=false`. Keep database credentials, JWT secrets, Cloudinary secrets, SMTP credentials, and AI provider keys in Railway's server-side secret store; none belong in Vercel frontend variables or any `VITE_*` variable. Railway supplies `PORT`; do not hardcode the production port. Keep `NODE_ENV=production` and configure server settings listed above as required by enabled backend integrations.
+
+After deployment, verify `GET /api/v1/health/ready` on Railway. It reports service and database readiness without returning credentials. Vercel should serve SPA routes on direct navigation and refresh. Uploads use the centralized API client and authenticated `/api/v1/media/upload` endpoint; Cloudinary credentials and delivery configuration remain backend-only. A successful health check does not verify authenticated workflows, uploads, or third-party Cloudinary access.
+
+Local development remains configured through `backend/.env` with a local API base URL. Keep that local value separate from Vercel's Production variable. Never commit `backend/.env`.
 
 ## Running the Applications
 

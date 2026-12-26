@@ -66,9 +66,21 @@ describe('Environment configuration validation', () => {
 
     assert.equal(config.isProduction, true);
     assert.equal(config.PORT, 8080);
+    assert.equal(config.COOKIE_SAME_SITE, 'none');
+    assert.equal(config.cookieSecure, true);
     assert.equal(config.integrations.mongodbConfigured, true);
     assert.equal(config.integrations.aiTextConfigured, false);
     assert.deepEqual(config.clientOrigins, ['https://visioncraft.example.com']);
+  });
+
+  it('keeps refresh cookies same-site by default in local development', () => {
+    const config = loadEnv({
+      NODE_ENV: 'development',
+      AI_ENABLED: 'false',
+    });
+
+    assert.equal(config.COOKIE_SAME_SITE, 'lax');
+    assert.equal(config.cookieSecure, false);
   });
 
   it('rejects wildcard credentialed CORS origins in production', () => {
