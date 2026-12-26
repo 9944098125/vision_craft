@@ -12,6 +12,7 @@ import editorReducer, {
   deleteElements,
   duplicateSelected,
   fetchEditorDocument,
+  moveLayerToIndex,
   nudgeSelected,
   recordHistorySnapshot,
   redo,
@@ -31,6 +32,7 @@ import mediaReducer from '@/store/slices/mediaSlice';
 import notificationReducer from '@/store/slices/notificationSlice';
 import themesReducer from '@/store/slices/themesSlice';
 import { VisionEditor } from '@/features/editor/VisionEditor';
+import { EditorLayersPanel } from '@/features/editor/EditorLayersPanel';
 import { SHAPE_ITEMS, STICKER_ITEMS, TEXT_PRESETS } from '@/features/editor/editorConstants';
 import {
   buildSavePayload,
@@ -348,6 +350,88 @@ describe('VisionEditor UI integration', () => {
     expect(store.getState().editor.zoom).toBe(1);
     expect(store.getState().editor.pan).toEqual({ x: 0, y: 0 });
 
+    vi.restoreAllMocks();
+  });
+
+  it('renders draggable layer handles and reorders via keyboard DnD in EditorLayersPanel', async () => {
+    const onReorderLayerIndex = vi.fn();
+    const { container } = render(
+      <EditorLayersPanel
+        elements={[
+          { id: 'bottom', type: 'shape', zIndex: 0, metadata: { label: 'Bottom Shape' } },
+          { id: 'top', type: 'text', zIndex: 1, metadata: { label: 'Top Heading' } },
+        ]}
+        selectedIds={['top']}
+        onSelectElement={vi.fn()}
+        onMoveLayer={vi.fn()}
+        onReorderLayerIndex={onReorderLayerIndex}
+        onToggleHidden={vi.fn()}
+        onToggleLock={vi.fn()}
+        onDeleteElement={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Drag to reorder')).toBeInTheDocument();
+    const topHandle = screen.getByRole('button', { name: /drag to reorder top heading/i });
+    const bottomHandle = screen.getByRole('button', { name: /drag to reorder bottom shape/i });
+    expect(topHandle).toHaveAttribute('aria-roledescription', 'sortable');
+    expect(bottomHandle).toHaveAttribute('aria-roledescription', 'sortable');
+
+    // Provide non-zero layout rects in jsdom so @dnd-kit collision detection runs
+    const listItems = container.querySelectorAll('li');
+    vi.spyOn(listItems[0], 'getBoundingClientRect').mockReturnValue({
+      top: 0,
+      bottom: 60,
+      left: 0,
+      right: 260,
+      width: 260,
+      height: 60,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+    vi.spyOn(listItems[1], 'getBoundingClientRect').mockReturnValue({
+      top: 68,
+      bottom: 128,
+      left: 0,
+      right: 260,
+      width: 260,
+      height: 60,
+      x: 0,
+      y: 68,
+      toJSON: () => {},
+    });
+
+    // Verify @dnd-kit KeyboardSensor picks up, moves, and drops the sortable layer
+    topHandle.focus();
+    fireEvent.keyDown(topHandle, { code: 'Space', key: ' ' });
+    expect(topHandle).toHaveAttribute('aria-pressed', 'true');
+
+    // KeyboardSensor attaches its document keydown listener inside setTimeout(..., 0)
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    fireEvent.keyDown(document, { code: 'ArrowDown', key: 'ArrowDown' });
+    fireEvent.keyDown(document, { code: 'Space', key: ' ' });
+    await waitFor(() => {
+      expect(topHandle).not.toHaveAttribute('aria-pressed', 'true');
+    });
+    expect(onReorderLayerIndex).toHaveBeenCalledWith(1, 0);
+
+    // Verify moveLayerToIndex swaps ascending zIndex order cleanly in Redux
+    const store = makeStore();
+    store.dispatch({
+      type: fetchEditorDocument.fulfilled.type,
+      payload: {
+        ...BASE_DOC,
+        elements: [
+          { id: 'bottom', type: 'shape', x: 0, y: 0, width: 100, height: 100, zIndex: 0 },
+          { id: 'top', type: 'text', x: 0, y: 0, width: 100, height: 100, zIndex: 1 },
+        ],
+      },
+    });
+    store.dispatch(moveLayerToIndex({ fromIndex: 1, toIndex: 0 }));
+    expect(store.getState().editor.elements.map((e) => e.id)).toEqual(['top', 'bottom']);
+    expect(store.getState().editor.elements.map((e) => e.zIndex)).toEqual([0, 1]);
     vi.restoreAllMocks();
   });
 });

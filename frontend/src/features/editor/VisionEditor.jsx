@@ -19,6 +19,7 @@ import {
   nudgeSelected,
   redo,
   reorderLayer,
+  moveLayerToIndex,
   restoreBoardRevision,
   saveEditorDocument,
   selectAllElements,
@@ -661,6 +662,7 @@ export function VisionEditor({ boardId }) {
     onToggleLock: (el) => dispatch(updateElement({ id: el.id, patch: { locked: !el.locked } })),
     onToggleHidden: (el) => dispatch(updateElement({ id: el.id, patch: { hidden: !el.hidden } })),
     onMoveLayer: (id, direction) => dispatch(reorderLayer({ id, direction })),
+    onReorderLayerIndex: (fromIndex, toIndex) => dispatch(moveLayerToIndex({ fromIndex, toIndex })),
     onDeleteElement: (id) => dispatch(deleteElements([id])),
     onLinkThemeToSelected: (themeId) => {
       if (selectedIds.length === 1) {

@@ -1,27 +1,21 @@
 import { useState } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
   ChevronLeft,
   ChevronRight,
   Compass,
-  Eye,
-  EyeOff,
   Image as ImageIcon,
   Layers,
   LayoutTemplate,
-  Lock,
   Palette,
   Shapes,
   Sparkles,
   SwatchBook,
-  Trash2,
   Type,
-  Unlock,
 } from 'lucide-react';
 import { Badge, Button, IconButton, Input, Select } from '@/components/ui';
 import { cn } from '@/utils/cn';
 import { EditorDesignPanel } from './EditorDesignPanel';
+import { EditorLayersPanel } from './EditorLayersPanel';
 import { EditorTemplatesPanel } from './EditorTemplatesPanel';
 import {
   BACKGROUND_SWATCHES,
@@ -62,6 +56,7 @@ export function EditorSidebar({
   onToggleLock,
   onToggleHidden,
   onMoveLayer,
+  onReorderLayerIndex,
   onDeleteElement,
   onLinkThemeToSelected,
   designSettings,
@@ -74,8 +69,6 @@ export function EditorSidebar({
 }) {
   const [customWidth, setCustomWidth] = useState(String(canvasSettings.width));
   const [customHeight, setCustomHeight] = useState(String(canvasSettings.height));
-
-  const orderedLayers = [...elements].sort((a, b) => (b.zIndex ?? 0) - (a.zIndex ?? 0));
 
   const applyCustomSize = () => {
     const w = Math.max(
@@ -507,94 +500,16 @@ export function EditorSidebar({
           )}
 
           {activePanel === 'layers' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-[var(--color-ink)]">
-                  Layers ({orderedLayers.length})
-                </h2>
-              </div>
-              {orderedLayers.length === 0 ? (
-                <p className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3 text-xs text-[var(--color-muted)]">
-                  Add images, text, shapes, or stickers to manage stacking order here.
-                </p>
-              ) : (
-                <ul className="space-y-1.5">
-                  {orderedLayers.map((el) => {
-                    const selected = selectedIds.includes(el.id);
-                    const label =
-                      el.metadata?.label ||
-                      (el.type === 'text' ? (el.content?.text || 'Text').slice(0, 20) : el.type);
-                    return (
-                      <li
-                        key={el.id}
-                        className={cn(
-                          'flex flex-col gap-1.5 rounded-[var(--radius-md)] border px-2.5 py-2 text-xs transition',
-                          selected
-                            ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)]/60'
-                            : 'border-[var(--color-border)] bg-[var(--color-canvas)]'
-                        )}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => onSelectElement(el.id)}
-                          className="min-w-0 cursor-pointer truncate text-left font-semibold text-[var(--color-ink)]"
-                        >
-                          {label}
-                        </button>
-                        <div className="flex items-center justify-end gap-0.5">
-                          <IconButton
-                            label={`Bring ${label} forward`}
-                            size="sm"
-                            onClick={() => onMoveLayer(el.id, 'forward')}
-                          >
-                            <ArrowUp className="h-3 w-3" aria-hidden="true" />
-                          </IconButton>
-                          <IconButton
-                            label={`Send ${label} backward`}
-                            size="sm"
-                            onClick={() => onMoveLayer(el.id, 'backward')}
-                          >
-                            <ArrowDown className="h-3 w-3" aria-hidden="true" />
-                          </IconButton>
-                          <IconButton
-                            label={el.hidden ? `Show ${label}` : `Hide ${label}`}
-                            size="sm"
-                            onClick={() => onToggleHidden(el)}
-                          >
-                            {el.hidden ? (
-                              <EyeOff className="h-3 w-3" aria-hidden="true" />
-                            ) : (
-                              <Eye className="h-3 w-3" aria-hidden="true" />
-                            )}
-                          </IconButton>
-                          <IconButton
-                            label={el.locked ? `Unlock ${label}` : `Lock ${label}`}
-                            size="sm"
-                            onClick={() => onToggleLock(el)}
-                          >
-                            {el.locked ? (
-                              <Lock className="h-3 w-3" aria-hidden="true" />
-                            ) : (
-                              <Unlock className="h-3 w-3" aria-hidden="true" />
-                            )}
-                          </IconButton>
-                          <IconButton
-                            label={`Delete ${label}`}
-                            size="sm"
-                            onClick={() => onDeleteElement(el.id)}
-                          >
-                            <Trash2
-                              className="h-3 w-3 text-[var(--color-danger)]"
-                              aria-hidden="true"
-                            />
-                          </IconButton>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
+            <EditorLayersPanel
+              elements={elements}
+              selectedIds={selectedIds}
+              onSelectElement={onSelectElement}
+              onMoveLayer={onMoveLayer}
+              onReorderLayerIndex={onReorderLayerIndex}
+              onToggleHidden={onToggleHidden}
+              onToggleLock={onToggleLock}
+              onDeleteElement={onDeleteElement}
+            />
           )}
         </div>
       )}
