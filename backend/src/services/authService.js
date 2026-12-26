@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { ERROR_CODES } from '../constants/errorCodes.js';
 import { HTTP_STATUS } from '../constants/httpStatus.js';
 import {
+  getEmailProviderStatus,
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from '../integrations/email/emailProvider.js';
@@ -61,7 +62,7 @@ async function revokeAllUserSessions(userId, reason = 'manual_revoke') {
   return result.modifiedCount;
 }
 
-async function createAndSendVerificationToken(user) {
+async function createVerificationToken(user) {
   await EmailVerificationToken.updateMany(
     { user: user._id, usedAt: null },
     { $set: { usedAt: new Date() } }
@@ -77,7 +78,12 @@ async function createAndSendVerificationToken(user) {
     expiresAt,
   });
 
-  return sendVerificationEmail({ to: user.email, verificationToken: rawToken });
+  return rawToken;
+}
+
+async function createAndSendVerificationToken(user) {
+  const verificationToken = await createVerificationToken(user);
+  return sendVerificationEmail({ to: user.email, verificationToken });
 }
 
 export async function registerUser({ name, email, password, meta = {} }) {
@@ -104,8 +110,26 @@ export async function registerUser({ name, email, password, meta = {} }) {
     lastLoginAt: new Date(),
   });
 
-  const verificationResult = await createAndSendVerificationToken(user);
+  const verificationToken = await createVerificationToken(user);
   const session = await issueSession({ user, rememberMe: false, meta });
+  const emailProvider = getEmailProviderStatus();
+  let verificationResult = { delivered: false };
+
+  if (emailProvider.configured) {
+    // Don't keep registration open while an external SMTP server responds.
+    // The verification token and account already exist, and the email adapter
+    // logs delivery failures without affecting account creation.
+    verificationResult = { delivered: false, pending: true };
+    void sendVerificationEmail({ to: user.email, verificationToken }).catch(() => {
+      // Delivery failures are logged by the email adapter. Keep the API request
+      // successful because retrying registration would only hit the email index.
+    });
+  } else {
+    verificationResult = await sendVerificationEmail({
+      to: user.email,
+      verificationToken,
+    });
+  }
 
   return {
     user: user.toJSON(),

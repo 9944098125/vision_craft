@@ -205,9 +205,17 @@ describe('Auth forms', () => {
     });
     expect(screen.getByText(/strength: strong/i)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/confirm password/i), {
+    const confirmPasswordInput = screen.getByLabelText(/confirm password/i, {
+      selector: 'input[name="confirmPassword"]',
+    });
+    fireEvent.change(confirmPasswordInput, {
       target: { value: 'Different1!' },
     });
+    expect(confirmPasswordInput).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: /show confirm password/i }));
+    expect(confirmPasswordInput).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: /hide confirm password/i }));
+    expect(confirmPasswordInput).toHaveAttribute('type', 'password');
     fireEvent.click(screen.getByRole('button', { name: /create account/i }));
 
     await waitFor(() => {

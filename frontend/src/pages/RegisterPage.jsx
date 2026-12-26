@@ -26,6 +26,7 @@ export function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
 
@@ -182,7 +183,7 @@ export function RegisterPage() {
 
         <Input
           label="Confirm password"
-          type={showPassword ? 'text' : 'password'}
+          type={showConfirmPassword ? 'text' : 'password'}
           name="confirmPassword"
           autoComplete="new-password"
           placeholder="Re-enter your password"
@@ -193,6 +194,15 @@ export function RegisterPage() {
           }}
           error={errors.confirmPassword}
           leftIcon={<Lock className="h-4 w-4" />}
+          rightElement={
+            <IconButton
+              label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+              size="sm"
+              onClick={() => setShowConfirmPassword((prev) => !prev)}
+            >
+              {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </IconButton>
+          }
           required
         />
 

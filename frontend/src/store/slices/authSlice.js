@@ -76,7 +76,12 @@ export const registerUser = createAsyncThunk(
       setApiAccessToken(payload.data.accessToken);
       return payload.data;
     } catch (error) {
-      return rejectWithValue(serializeAuthError(error, 'Unable to create account.'));
+      const serialized = serializeAuthError(error, 'Unable to create account.');
+      if (error?.raw?.code === 'ECONNABORTED' || /timeout/i.test(error?.message || '')) {
+        serialized.message =
+          'Registration took too long to respond. Your account may already exist; try signing in before registering again.';
+      }
+      return rejectWithValue(serialized);
     }
   }
 );
