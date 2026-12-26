@@ -139,6 +139,7 @@ describe('Complete authentication & authorization integration', () => {
     assert.equal(res.body.success, true);
     assert.equal(res.body.data.user.email, 'maya@yopmail.com');
     assert.equal(res.body.data.user.role, 'user');
+    assert.equal(res.body.data.user.lastLoginAt, null);
     assert.equal(res.body.data.user.passwordHash, undefined);
     assert.ok(res.body.data.accessToken);
 
@@ -195,6 +196,7 @@ describe('Complete authentication & authorization integration', () => {
       .send({ email: 'maya@yopmail.com', password: 'Password123', rememberMe: true });
     assert.equal(ok.status, 200);
     assert.ok(ok.body.data.accessToken);
+    assert.ok(ok.body.data.user.lastLoginAt);
     assert.ok(extractRefreshCookie(ok));
 
     const updated = await User.findOne({ email: 'maya@yopmail.com' });

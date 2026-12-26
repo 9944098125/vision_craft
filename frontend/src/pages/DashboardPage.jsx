@@ -46,9 +46,14 @@ export function DashboardPage() {
   const [boardToDelete, setBoardToDelete] = useState(null);
   const [boardToArchive, setBoardToArchive] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
 
   const defaultTargetYear = user?.preferences?.defaultTargetYear || 2027;
   const firstName = (user?.name || 'Creator').trim().split(/\s+/)[0];
+  const neverLoggedIn = Boolean(user && (user.lastLoginAt === null || user.lastLoginAt === undefined));
+  const hasNoBoards = Boolean(stats && !loadingStats && (stats.totalBoards ?? 0) === 0);
+  const showOnboarding =
+    !onboardingDismissed && (needsOnboarding || neverLoggedIn || hasNoBoards);
 
   useEffect(() => {
     const statsPromise = dispatch(fetchBoardStats());
@@ -313,11 +318,15 @@ export function DashboardPage() {
       />
 
       <OnboardingSession
-        open={needsOnboarding}
+        open={showOnboarding}
         firstName={firstName}
         targetYear={defaultTargetYear}
-        onComplete={() => dispatch(dismissOnboarding())}
+        onComplete={() => {
+          setOnboardingDismissed(true);
+          dispatch(dismissOnboarding());
+        }}
         onCreateBoard={() => {
+          setOnboardingDismissed(true);
           dispatch(dismissOnboarding());
           setCreateOpen(true);
         }}

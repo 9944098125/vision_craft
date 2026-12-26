@@ -107,7 +107,7 @@ export async function registerUser({ name, email, password, meta = {} }) {
     role: 'user',
     status: 'active',
     emailVerified: false,
-    lastLoginAt: new Date(),
+    lastLoginAt: null,
   });
 
   const verificationToken = await createVerificationToken(user);
