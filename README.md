@@ -866,3 +866,37 @@ Authenticated users can turn any existing vision board into a standalone, respon
 ### Manual Browser Verification Checklist (Pending)
 
 Verify at `1440×900`, `1280×800`, `768×1024`, `390×844`, and `375×812` with browser-reported viewport dimensions: open `"Convert to Website"` from `/boards/:boardId` and editor `More` menu, switch all 6 layouts, toggle sections/order, attach image notes, test desktop/mobile preview toggle, save draft, confirm publish modal, copy `/site/:slug`, open public page without auth, test image-note dialog & Escape close, unpublish, and confirm original board remains private and unchanged.
+
+## Production Readiness & Release Checklist (Final Audit)
+
+### Required Environment Variables (names only — never commit values)
+
+- **Backend (Railway):** `NODE_ENV=production`, `PORT` (injected by Railway), `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CLIENT_ORIGIN` (`https://frontend-plum-zeta-97.vercel.app`), `CLIENT_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_SECRET` (or `CLOUDINARY_API_SECRET`), `CLOUDINARY_UPLOAD_PRESET`, `CLOUDINARY_FOLDER`, `EMAIL_PROVIDER_ENABLED`, `EMAIL_PROVIDER` (`brevo` recommended on Railway), `BREVO_API_KEY`, `EMAIL_FROM`, `AI_ENABLED`, `AI_PROVIDER=openrouter`, `OPEN_ROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL` (optional).
+- **Frontend (Vercel):** `VITE_API_BASE_URL` (`https://visioncraft-production-281c3fe8.up.railway.app/api/v1`). No secrets may ever be placed in `VITE_*` variables.
+
+### Credential Rotation Notice
+
+Any credential previously shared in chat or development history (`MONGODB_URI`, `OPEN_ROUTER_API_KEY`, `CLOUDINARY_*`, `SMTP_PASS`, `BREVO_API_KEY`, JWT signing secrets) must be rotated directly in provider dashboards and updated in Railway environment variables before opening the app to external users.
+
+### Non-Destructive Production Smoke Test Commands
+
+```bash
+# Liveness & readiness
+curl -sS https://visioncraft-production-281c3fe8.up.railway.app/api/v1/health
+curl -sS https://visioncraft-production-281c3fe8.up.railway.app/api/v1/health/ready
+curl -sS https://visioncraft-production-281c3fe8.up.railway.app/api/v1/ai/status
+
+# Verify CORS rejects untrusted origins (expect HTTP 403)
+curl -sSI -H "Origin: https://evil.example.com" https://visioncraft-production-281c3fe8.up.railway.app/api/v1/health
+
+# Verify SPA fallback on Vercel
+curl -sS -o /dev/null -w "%{http_code}\n" https://frontend-plum-zeta-97.vercel.app/site/example-check
+```
+
+### Known Production Limitations
+
+- **Rate limiting:** `backend/src/middleware/rateLimiter.js` uses a bounded in-memory sliding window (`maxTrackedKeys: 10,000`). Horizontally scaled multi-instance deployments require a shared store (e.g., Redis) and explicit `trust proxy` configuration matching the host proxy hop count.
+- **Dependency advisory:** `pnpm audit --recursive` reports 1 low-severity advisory in `quill@2.0.3` (transitive via `react-quill-new`, GHSA-v3m3-f69x-jf25, no upstream patch yet). Rendered rich text passes through allowlist sanitizer `sanitizeRichTextHtml`.
+- **Bundle size:** Vite reports chunks `> 500 kB` minified (`index`, `VisionEditorPage`, `BoardWebsiteBuilder`). Consider route/feature profiling before splitting further.
+- **Browser responsive QA:** Manual visual verification across `1440×900`, `1280×800`, `768×1024`, `390×844`, and `375×812` remains required before general release.
+- **Single `.env`:** Local development uses only gitignored `backend/.env`. Do not introduce `.env.example` or `frontend/.env`.

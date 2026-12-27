@@ -145,14 +145,17 @@ export function AIBoardGeneratorModal({ open, defaultTargetYear = 2027, onClose,
       const { boardPayload, themePayloads } = buildBoardPayloadFromDraft(draft, defaultTargetYear);
       const boardRes = await createBoardRequest(boardPayload);
       const created = boardRes?.data?.board;
+      let themesWarning = '';
       if (created?._id && themePayloads.length > 0) {
         try {
           await bulkCreateThemesRequest(created._id, themePayloads);
         } catch {
-          // Board already exists cleanly with structured canvas elements; avoid failing creation.
+          // Board already exists cleanly with structured canvas elements; surface an honest warning.
+          themesWarning =
+            'Your board was created, but linked goal cards could not be saved automatically. You can add them on the board page.';
         }
       }
-      onBoardCreated?.(created);
+      onBoardCreated?.(created, { themesWarning });
       setForm({ ...INITIAL_FORM });
       setDraft(null);
       setStep(0);

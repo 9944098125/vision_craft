@@ -340,13 +340,17 @@ export function DashboardPage() {
           open={aiCreateOpen}
           defaultTargetYear={defaultTargetYear}
           onClose={() => setAiCreateOpen(false)}
-          onBoardCreated={(created) => {
+          onBoardCreated={(created, meta) => {
             setAiCreateOpen(false);
             refreshOverview();
-            notification.success(
-              `Created "${created?.title || 'AI Vision Board'}".`,
-              'Board created'
-            );
+            if (meta?.themesWarning) {
+              notification.warning(meta.themesWarning, 'Board created with warning');
+            } else {
+              notification.success(
+                `Created "${created?.title || 'AI Vision Board'}".`,
+                'Board created'
+              );
+            }
             if (created?._id) navigate(`/boards/${created._id}/editor`);
           }}
         />

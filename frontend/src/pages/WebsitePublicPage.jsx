@@ -15,6 +15,8 @@ export function WebsitePublicPage() {
     const controller = new AbortController();
     let active = true;
     let descMeta = null;
+    let createdMeta = false;
+    let prevDesc = null;
 
     async function loadSite() {
       setLoading(true);
@@ -33,6 +35,9 @@ export function WebsitePublicPage() {
             descMeta = document.createElement('meta');
             descMeta.name = 'description';
             document.head.appendChild(descMeta);
+            createdMeta = true;
+          } else {
+            prevDesc = descMeta.getAttribute('content');
           }
           descMeta.setAttribute('content', data.subtitle.slice(0, 160));
         }
@@ -49,6 +54,10 @@ export function WebsitePublicPage() {
     return () => {
       active = false;
       controller.abort();
+      if (descMeta) {
+        if (createdMeta) descMeta.remove();
+        else if (prevDesc !== null) descMeta.setAttribute('content', prevDesc);
+      }
       document.title = 'VisionCraft — Creative Vision Board Platform';
     };
   }, [slug]);

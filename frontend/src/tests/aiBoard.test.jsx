@@ -206,4 +206,30 @@ describe('Prompt 19 — AIBoardGeneratorModal workflow', () => {
     expect(mockBulkCreateThemesRequest).toHaveBeenCalledTimes(1);
     expect(onBoardCreated).toHaveBeenCalledTimes(1);
   });
+
+  it('surfaces a non-destructive warning when board creation succeeds but linked theme creation fails', async () => {
+    const onBoardCreated = vi.fn();
+    mockGenerateBoardDraft.mockResolvedValueOnce({ data: { result: MOCK_DRAFT } });
+    mockCreateBoardRequest.mockResolvedValueOnce({
+      data: { board: { _id: 'new-ai-board-2', title: 'Career Growth 2027' } },
+    });
+    mockBulkCreateThemesRequest.mockRejectedValueOnce(new Error('Theme save failed'));
+
+    renderModal({ props: { onBoardCreated } });
+
+    fireEvent.change(screen.getByLabelText(/Board theme or title/i), {
+      target: { value: 'Career Growth 2027' },
+    });
+    fireEvent.change(screen.getByLabelText(/What do you want to achieve/i), {
+      target: { value: 'Build production engineering depth.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Next$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Generate board/i }));
+    await screen.findByText('My First Step in January');
+    fireEvent.click(screen.getByRole('button', { name: /Create Vision Board/i }));
+
+    await waitFor(() => expect(onBoardCreated).toHaveBeenCalledTimes(1));
+    expect(onBoardCreated.mock.calls[0][1]?.themesWarning).toMatch(/linked goal cards/i);
+  });
 });

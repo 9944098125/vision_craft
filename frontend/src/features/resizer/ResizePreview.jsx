@@ -74,7 +74,7 @@ export function ResizePreview({ derivedDoc, safeArea, showSafeAreas = true }) {
                 style={{
                   position: 'absolute',
                   inset: 0,
-                  backgroundImage: `url("${derivedDoc.canvasSettings.backgroundImageUrl}")`,
+                  backgroundImage: `url("${derivedDoc.canvasSettings.backgroundImageUrl.replaceAll('"', '%22')}")`,
                   backgroundSize: 'cover',
                   backgroundPosition: 'center',
                   opacity: derivedDoc.canvasSettings.backgroundOpacity ?? 1,
