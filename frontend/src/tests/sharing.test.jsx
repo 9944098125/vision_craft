@@ -126,6 +126,85 @@ describe('PublicSharePage', () => {
     expect(screen.getByText('Build with care')).toBeInTheDocument();
     expect(screen.getByLabelText('Read-only vision board: Calm and Craft')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /save|edit|delete/i })).not.toBeInTheDocument();
+
+    const plane = document.querySelector('[data-shared-canvas-plane="true"]');
+    expect(plane).toBeInTheDocument();
+    expect(plane.style.width).toBe('1280px');
+    expect(plane.style.height).toBe('800px');
+    expect(plane.style.transformOrigin).toBe('left top');
+    expect(plane.style.transform).toContain('scale(');
+  });
+
+  it('scales font size and layout proportionally inside the coordinate plane on narrow screens', async () => {
+    const origGetRect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function mockRect() {
+      return {
+        width: 360,
+        height: 270,
+        top: 0,
+        left: 0,
+        right: 360,
+        bottom: 270,
+        x: 0,
+        y: 0,
+        toJSON: () => {},
+      };
+    };
+    try {
+      sharingApi.getPublicBoardShareRequest.mockResolvedValue({
+        passwordRequired: false,
+        accessMode: 'public',
+        board: {
+          title: 'New Year',
+          description: 'Resolutions',
+          canvasSettings: {
+            width: 1600,
+            height: 1200,
+            backgroundColor: '#F7F5F0',
+            backgroundImageUrl: 'https://res.cloudinary.com/demo/image/upload/sample.jpg',
+            backgroundOpacity: 0.45,
+          },
+          elements: [
+            {
+              id: 'goal-text',
+              type: 'text',
+              x: 400,
+              y: 200,
+              width: 500,
+              height: 120,
+              rotation: 0,
+              zIndex: 1,
+              opacity: 1,
+              content: { text: 'Long term goal: Become fit' },
+              styles: { fontSize: 32, padding: 12, color: '#1C1917' },
+            },
+          ],
+        },
+      });
+      render(
+        <MemoryRouter initialEntries={['/share/ccccccccccccccccccccccccccccccccccccccccccc']}>
+          <Routes>
+            <Route path="/share/:token" element={<PublicSharePage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByText('Long term goal: Become fit')).toBeInTheDocument();
+      const plane = document.querySelector('[data-shared-canvas-plane="true"]');
+      expect(plane.style.width).toBe('1600px');
+      expect(plane.style.height).toBe('1200px');
+      expect(plane.style.transform).toBe('scale(0.225)');
+      expect(plane.style.visibility).toBe('visible');
+
+      const textEl = screen.getByText('Long term goal: Become fit');
+      expect(textEl.style.fontSize).toBe('32px');
+      expect(textEl.style.padding).toBe('12px');
+
+      const bgLayer = plane.querySelector('[aria-hidden="true"]');
+      expect(bgLayer.style.opacity).toBe('0.45');
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = origGetRect;
+    }
   });
 
   it('shows the password screen and passes the password only to the verify request', async () => {

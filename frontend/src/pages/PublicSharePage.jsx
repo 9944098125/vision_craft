@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ImageOff, LockKeyhole, Sparkles } from 'lucide-react';
 import { Button, Input, Spinner } from '@/components/ui';
@@ -17,117 +17,191 @@ const SHADOWS = {
 };
 
 function SharedCanvas({ board }) {
-  const canvas = board.canvasSettings;
+  const wrapperRef = useRef(null);
+  const canvas = board.canvasSettings || {};
+  const canvasWidth = Math.max(1, Number(canvas.width) || 1600);
+  const canvasHeight = Math.max(1, Number(canvas.height) || 1200);
   const backgroundUrl = canvas.backgroundImageUrl;
-  return (
-    <div
-      className="relative mx-auto w-full max-w-[1440px] overflow-hidden rounded-2xl border border-[var(--color-border)] shadow-[var(--shadow-lg)]"
-      aria-label={`Read-only vision board: ${board.title}`}
-      style={{
-        aspectRatio: `${canvas.width} / ${canvas.height}`,
-        containerType: 'inline-size',
-        backgroundColor: canvas.backgroundColor || '#f7f5f0',
-        backgroundImage: backgroundUrl
-          ? `url("${backgroundUrl.replaceAll('"', '%22')}")`
-          : undefined,
-        backgroundPosition: 'center',
-        backgroundSize: 'cover',
-      }}
-    >
-      {board.elements
+
+  const [renderedWidth, setRenderedWidth] = useState(0);
+
+  useLayoutEffect(() => {
+    const node = wrapperRef.current;
+    if (!node) return undefined;
+
+    const measure = () => {
+      const next = node.getBoundingClientRect().width || node.clientWidth || 0;
+      if (next > 0) setRenderedWidth(next);
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [canvasWidth]);
+
+  // Scale the exact board coordinate plane proportionally so fonts, padding,
+  // borders, radii, shadows, images, and stickers match desktop on every screen size.
+  const effectiveWidth =
+    renderedWidth > 0 ? Math.min(renderedWidth, 1440) : Math.min(canvasWidth, 1440);
+  const scale = effectiveWidth / canvasWidth;
+  const scaledHeight = Math.round(canvasHeight * scale);
+
+  const visibleElements = useMemo(
+    () =>
+      [...(board.elements || [])]
         .filter((element) => !element.hidden)
-        .map((element) => {
-          const style = element.styles || {};
-          const content = element.content || {};
-          const Sticker = content.stickerKey
-            ? STICKER_ICON_MAP[content.stickerKey] || STICKER_ICON_MAP.sparkles
-            : null;
-          const circle = element.type === 'shape' && content.shapeKind === 'circle';
-          const placement = {
+        .sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0)),
+    [board.elements]
+  );
+
+  return (
+    <div ref={wrapperRef} className="mx-auto w-full max-w-[1440px]">
+      <div
+        className="relative w-full overflow-hidden rounded-xl border border-[var(--color-border)] shadow-[var(--shadow-lg)] sm:rounded-2xl"
+        aria-label={`Read-only vision board: ${board.title}`}
+        style={{
+          height: renderedWidth > 0 ? `${scaledHeight}px` : undefined,
+          aspectRatio: renderedWidth > 0 ? undefined : `${canvasWidth} / ${canvasHeight}`,
+          backgroundColor: canvas.backgroundColor || '#f7f5f0',
+        }}
+      >
+        <div
+          data-shared-canvas-plane="true"
+          style={{
             position: 'absolute',
-            left: `${(element.x / canvas.width) * 100}%`,
-            top: `${(element.y / canvas.height) * 100}%`,
-            width: `${(element.width / canvas.width) * 100}%`,
-            height: `${(element.height / canvas.height) * 100}%`,
-            zIndex: element.zIndex,
-            opacity: element.opacity,
-            transform: `rotate(${element.rotation || 0}deg)`,
-            borderRadius: circle ? '9999px' : `${style.borderRadius || 0}px`,
-            border: style.borderWidth
-              ? `${style.borderWidth}px solid ${style.borderColor || '#9A5B32'}`
-              : undefined,
-            boxShadow: SHADOWS[style.shadow] || 'none',
-            backgroundColor:
-              element.type === 'image' ? 'transparent' : style.backgroundColor || 'transparent',
-          };
-          return (
+            top: 0,
+            left: 0,
+            width: `${canvasWidth}px`,
+            height: `${canvasHeight}px`,
+            transform: `scale(${scale})`,
+            transformOrigin: 'top left',
+            visibility: renderedWidth > 0 ? 'visible' : 'hidden',
+          }}
+        >
+          {backgroundUrl && (
             <div
-              key={element.id}
-              data-element-type={element.type}
-              style={placement}
-              className="overflow-hidden"
-            >
-              {element.type === 'image' &&
-                (content.url ? (
-                  <img
-                    src={content.url}
-                    alt={content.alt || 'Vision board image'}
-                    draggable="false"
-                    className="h-full w-full"
-                    style={{ objectFit: content.fit || 'cover' }}
-                  />
-                ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-[#EFEAE2] text-xs text-[#78716C]">
-                    <ImageOff className="h-5 w-5" aria-hidden="true" />
-                    Image unavailable
-                  </div>
-                ))}
-              {element.type === 'text' &&
-                (isRichTextHtml(content.text || '') ? (
-                  <div
-                    className="vc-rich-text h-full w-full overflow-hidden break-words"
-                    style={{
-                      fontFamily: style.fontFamily || 'Poppins, sans-serif',
-                      fontSize: `clamp(8px, ${((style.fontSize || 24) / canvas.width) * 100}cqw, ${style.fontSize || 24}px)`,
-                      fontWeight: style.fontWeight || 600,
-                      color: style.color || '#1C1917',
-                      textAlign: style.textAlign || 'left',
-                      lineHeight: style.lineHeight || 1.35,
-                      letterSpacing: `${style.letterSpacing || 0}px`,
-                      padding: `${style.padding ?? 8}px`,
-                    }}
-                    dangerouslySetInnerHTML={{ __html: sanitizeRichTextHtml(content.text || '') }}
-                  />
-                ) : (
-                  <div
-                    className="h-full w-full overflow-hidden whitespace-pre-wrap break-words"
-                    style={{
-                      fontFamily: style.fontFamily || 'Poppins, sans-serif',
-                      fontSize: `clamp(8px, ${((style.fontSize || 24) / canvas.width) * 100}cqw, ${style.fontSize || 24}px)`,
-                      fontWeight: style.fontWeight || 600,
-                      color: style.color || '#1C1917',
-                      textAlign: style.textAlign || 'left',
-                      lineHeight: style.lineHeight || 1.35,
-                      letterSpacing: `${style.letterSpacing || 0}px`,
-                      padding: `${style.padding ?? 8}px`,
-                    }}
-                  >
-                    {content.text}
-                  </div>
-                ))}
-              {element.type === 'shape' && <div className="h-full w-full" />}
-              {element.type === 'sticker' && Sticker && (
-                <Sticker
-                  className="h-[88%] w-[88%]"
-                  strokeWidth={1.75}
-                  style={{ color: style.color || '#9A5B32' }}
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-          );
-        })}
-      <span className="sr-only">Read only. Editing is unavailable.</span>
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                backgroundImage: `url("${backgroundUrl.replaceAll('"', '%22')}")`,
+                backgroundPosition: 'center',
+                backgroundSize: 'cover',
+                backgroundRepeat: 'no-repeat',
+                opacity: canvas.backgroundOpacity ?? 1,
+                pointerEvents: 'none',
+              }}
+            />
+          )}
+
+          {visibleElements.map((element) => {
+            const style = element.styles || {};
+            const content = element.content || {};
+            const Sticker = content.stickerKey
+              ? STICKER_ICON_MAP[content.stickerKey] || STICKER_ICON_MAP.sparkles
+              : null;
+            const circle = element.type === 'shape' && content.shapeKind === 'circle';
+            const borderWidth = style.borderWidth || 0;
+            const placement = {
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: `${element.width}px`,
+              height: `${element.height}px`,
+              zIndex: element.zIndex ?? 0,
+              opacity: element.opacity ?? 1,
+              transform: `translate3d(${element.x}px, ${element.y}px, 0) rotate(${element.rotation || 0}deg)`,
+              transformOrigin: 'center center',
+            };
+            const innerStyle = {
+              borderRadius: circle ? '9999px' : `${style.borderRadius || 0}px`,
+              border:
+                borderWidth > 0
+                  ? `${borderWidth}px solid ${style.borderColor || '#9A5B32'}`
+                  : 'none',
+              boxShadow: SHADOWS[style.shadow] || 'none',
+              backgroundColor:
+                element.type === 'image' ? 'transparent' : style.backgroundColor || 'transparent',
+            };
+
+            return (
+              <div key={element.id} data-element-type={element.type} style={placement}>
+                <div
+                  className="flex h-full w-full items-center justify-center overflow-hidden"
+                  style={innerStyle}
+                >
+                  {element.type === 'image' &&
+                    (content.url ? (
+                      <img
+                        src={content.url}
+                        alt={content.alt || 'Vision board image'}
+                        draggable="false"
+                        className="h-full w-full"
+                        style={{ objectFit: content.fit || 'cover' }}
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-[#EFEAE2] text-xs text-[#78716C]">
+                        <ImageOff className="h-5 w-5" aria-hidden="true" />
+                        Image unavailable
+                      </div>
+                    ))}
+                  {element.type === 'text' &&
+                    (isRichTextHtml(content.text || '') ? (
+                      <div
+                        className="vc-rich-text h-full w-full break-words"
+                        style={{
+                          fontFamily: style.fontFamily || 'Poppins, sans-serif',
+                          fontSize: `${style.fontSize || 24}px`,
+                          fontWeight: style.fontWeight || 600,
+                          color: style.color || '#1C1917',
+                          textAlign: style.textAlign || 'left',
+                          lineHeight: style.lineHeight || 1.35,
+                          letterSpacing: `${style.letterSpacing || 0}px`,
+                          padding: `${style.padding ?? 8}px`,
+                        }}
+                        dangerouslySetInnerHTML={{
+                          __html: sanitizeRichTextHtml(content.text || ''),
+                        }}
+                      />
+                    ) : (
+                      <div
+                        className="h-full w-full whitespace-pre-wrap break-words"
+                        style={{
+                          fontFamily: style.fontFamily || 'Poppins, sans-serif',
+                          fontSize: `${style.fontSize || 24}px`,
+                          fontWeight: style.fontWeight || 600,
+                          color: style.color || '#1C1917',
+                          textAlign: style.textAlign || 'left',
+                          lineHeight: style.lineHeight || 1.35,
+                          letterSpacing: `${style.letterSpacing || 0}px`,
+                          padding: `${style.padding ?? 8}px`,
+                        }}
+                      >
+                        {content.text}
+                      </div>
+                    ))}
+                  {element.type === 'shape' && <div className="h-full w-full" />}
+                  {element.type === 'sticker' && Sticker && (
+                    <Sticker
+                      className="h-[88%] w-[88%]"
+                      strokeWidth={1.75}
+                      style={{ color: style.color || '#9A5B32' }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <span className="sr-only">Read only. Editing is unavailable.</span>
+      </div>
     </div>
   );
 }
@@ -246,12 +320,12 @@ export function PublicSharePage() {
       );
     }
     return (
-      <main className="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-8 sm:px-6 lg:px-10">
+      <main className="mx-auto w-full max-w-[1600px] space-y-5 overflow-x-hidden px-3 py-6 sm:px-6 sm:py-8 lg:px-10">
         <div className="mx-auto max-w-[1440px]">
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--color-accent)]">
             Shared vision board
           </p>
-          <h1 className="vc-font-display mt-1 text-3xl font-semibold sm:text-4xl">{board.title}</h1>
+          <h1 className="vc-font-display mt-1 text-2xl font-semibold sm:text-4xl">{board.title}</h1>
           {board.description && (
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[var(--color-muted)]">
               {board.description}
