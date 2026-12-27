@@ -164,6 +164,14 @@ export async function generateSocialCaptionsRequest(payload, signal) {
   return data;
 }
 
+export async function generateBoardDraftRequest(payload, signal) {
+  const { data } = await apiClient.post(API_ENDPOINTS.AI.BOARD_GENERATION, payload, {
+    signal,
+    timeout: AI_REQUEST_TIMEOUT_MS,
+  });
+  return data;
+}
+
 export async function chatAssistantRequest(payload, signal) {
   const { data } = await apiClient.post(API_ENDPOINTS.AI.CHAT, payload, {
     signal,

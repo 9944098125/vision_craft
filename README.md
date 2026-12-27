@@ -818,3 +818,25 @@ Users can generate personalized social media captions directly from an existing 
 ### Manual Browser Verification Checklist (Pending)
 
 Verify at `1440×900`, `1280×800`, `768×1024`, `390×844`, and `375×812` with browser-reported viewport dimensions: open `"Generate Caption"` from both `/boards/:boardId` and `/boards/:boardId/editor`, switch all 6 platforms, 10 tones, 3 lengths, and 5 checkboxes, generate 3 captions, inline-edit, copy plain and with hashtags, regenerate single and all captions, confirm X limit warning, check disabled/insufficient-content states, and verify original board remains unchanged.
+
+## AI Theme-Based Vision Board Generator (Prompt 19)
+
+Authenticated users can launch **"Create Board with AI"** from `/dashboard` or `/boards` to transform a theme, goal description, timeframe, and visual direction into an editable vision board before anything is saved.
+
+### Workflow (5 Steps)
+
+1. **Theme:** Title/theme, description, life category (10 presets + Custom), and optional personal context.
+2. **Goals:** Timeframe (`30_days`, `90_days`, `6_months`, `1_year`, `custom`), optional target date, up to 5 desired outcomes, optional measurable milestones, and optional first action.
+3. **Style:** 9 visual styles (`Minimalist`, `Modern`, `Editorial`, `Aesthetic`, `Luxury`, `Bold and energetic`, `Calm and natural`, `Professional`, `Creative`) + existing VisionCraft `COLOR_PALETTES`.
+4. **Generate:** Honest loading state with skeleton preview, cancel (`AbortController`), and retry on recoverable errors — zero fake progress percentages.
+5. **Preview & Confirm:** Edit title, description, goals, and milestones; remove unwanted items or add goals; inspect the month-aware **My First Step in \<Month\>** plan (e.g., `"My First Step in January"` when targeting January — never assumes the current month), affirmations, layout suggestion, and image **search terms** (no fabricated URLs). Nothing is persisted until the user clicks **Create Vision Board**.
+
+### Backend Endpoint & Architecture
+
+- **Endpoint:** `POST /api/v1/ai/board-generation` (reuses `requireAuth`, `aiRateLimiter`, Zod validation, `runAiGeneration`, and the existing OpenRouter adapter configured via `AI_ENABLED`, `AI_PROVIDER`, `OPEN_ROUTER_API_KEY`, `OPENROUTER_MODEL`, and `OPENROUTER_BASE_URL`).
+- **No temporary collections:** Drafts are returned directly for user editing. Only explicit confirmation creates a board via `POST /api/v1/boards` (fresh element IDs, valid `text`/`shape` canvas elements) plus linked `VisionTheme` records via `POST /api/v1/boards/:boardId/themes/bulk`.
+- **Security & honesty:** Prompt-injection guards treat all user text as untrusted JSON; server overrides category, palette, layout allowlist, and first-step heading; strips any accidentally emitted URLs from `searchTerms`; returns `503` when AI is disabled without fabricating results.
+
+### Manual Browser Verification Checklist (Pending)
+
+Verify at `1440×900`, `1280×800`, `768×1024`, `390×844`, and `375×812` with browser-reported viewport dimensions: open `"Create Board with AI"` from `/dashboard` and `/boards`, verify validation, step navigation, cancel/retry, preview editing, month-aware first step heading, explicit creation redirecting into `/boards/:id/editor`, and no horizontal overflow or clipped modal controls.

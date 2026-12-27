@@ -1,4 +1,5 @@
 import { THEME_CATEGORIES } from '../constants/domain.js';
+import { BOARD_GEN_TIMEFRAME_LABELS } from '../constants/boardGeneration.js';
 import {
   SUPPORTED_COLOR_PALETTES,
   SUPPORTED_LAYOUT_PRESETS,
@@ -569,6 +570,92 @@ Return JSON with exact shape:
       boardTextElements: boardContext.textElements,
       userContext: input.context || null,
       avoidTexts: (input.avoidTexts || []).slice(0, 3),
+    },
+  };
+}
+
+export function buildBoardGenerationPrompt(input, palette, firstStepTitle) {
+  const timeframeLabel =
+    input.timeframe === 'custom'
+      ? input.customTimeframe || 'Custom timeframe'
+      : BOARD_GEN_TIMEFRAME_LABELS[input.timeframe] || '90 days';
+  const effectiveCategory =
+    input.category === 'Custom' && input.customCategoryName
+      ? input.customCategoryName
+      : input.category;
+
+  return {
+    systemPrompt: `You are a thoughtful vision-board architect for VisionCraft.
+Transform the user's theme, goal description, and preferences into a structured, realistic, editable vision board plan.
+Allowed layoutSuggestion.type IDs: ${SUPPORTED_LAYOUT_PRESETS.map((l) => l.id).join(', ')}.
+First-step section title MUST be exactly: "${firstStepTitle}".
+
+STRICT CONTENT RULES:
+- Generate 3 to 5 specific, actionable goals aligned to the user's theme and timeframe (${timeframeLabel}).
+- Distinguish aspirations from measurable outcomes (fill measurableOutcome clearly where helpful).
+- Generate 2 to 4 concrete milestones with targetDate as null unless the user supplied an explicit date.
+- In "firstStepSection", provide ONE clear primaryAction, 2 to 3 supportingActions, a realistic timeframe, and an observable completionCriteria.
+- Generate 2 to 4 grounded, original present-tense affirmations (never fabricate quote attributions).
+- Generate 3 to 4 visualSuggestions containing descriptive image concepts and clean searchTerms ONLY — NEVER generate URLs or fabricate external links.
+- NEVER claim the user has already achieved a goal, never fabricate progress or completion states, and never invent personal financial, medical, or career facts.
+- Avoid generic motivational filler and unrealistic guarantees.
+${SECURITY_GUARD}
+
+Return JSON with exact keys:
+{
+  "title": "concise board title (max 80 chars)",
+  "description": "1-2 clear sentences (max 360 chars)",
+  "category": "${effectiveCategory}",
+  "theme": "concise theme label (max 80 chars)",
+  "visualStyle": "${input.visualStyle}",
+  "goals": [
+    {
+      "title": "specific goal title (max 100 chars)",
+      "description": "actionable detail (max 280 chars)",
+      "priority": "low | medium | high",
+      "timeframe": "realistic window fitting ${timeframeLabel}",
+      "measurableOutcome": "how progress is visible (max 200 chars)"
+    }
+  ],
+  "milestones": [
+    {
+      "title": "milestone title (max 120 chars)",
+      "description": "what this checkpoint covers (max 240 chars)",
+      "targetDate": null
+    }
+  ],
+  "firstStepSection": {
+    "title": "${firstStepTitle}",
+    "primaryAction": "one focused first step (max 180 chars)",
+    "supportingActions": ["2 to 3 concise supporting actions"],
+    "timeframe": "e.g. First 2 weeks",
+    "completionCriteria": "clear observable sign the step is complete"
+  },
+  "affirmations": ["2 to 4 grounded present-tense affirmations"],
+  "visualSuggestions": [
+    {
+      "description": "clean visual scene idea (no URLs)",
+      "searchTerms": ["2 to 4 clean search terms"],
+      "purpose": "how it supports the theme"
+    }
+  ],
+  "layoutSuggestion": {
+    "type": "exact allowed layout id",
+    "description": "brief note on why this layout fits"
+  }
+}`,
+    userPayload: {
+      theme: input.theme,
+      description: input.description,
+      personalContext: input.context || null,
+      category: effectiveCategory,
+      timeframe: timeframeLabel,
+      targetDate: input.targetDate || null,
+      desiredOutcomes: input.desiredOutcomes || [],
+      userMilestones: input.milestones || [],
+      preferredFirstAction: input.firstAction || null,
+      visualStyle: input.visualStyle,
+      selectedPaletteName: palette?.name || 'Warm Minimal',
     },
   };
 }

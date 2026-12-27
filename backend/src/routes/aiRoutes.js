@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   analyzeImage,
   boardContent,
+  boardGeneration,
   breakdownGoal,
   chat,
   generateAffirmations,
@@ -30,6 +31,7 @@ import { validate } from '../middleware/validate.js';
 import {
   analyzeImageBodySchema,
   boardContentBodySchema,
+  boardGenerationBodySchema,
   boardIdOnlyBodySchema,
   breakdownGoalBodySchema,
   chatBodySchema,
@@ -167,6 +169,12 @@ export function createAiRouter({ enableAiRateLimit = true } = {}) {
     aiRateLimiter,
     validate({ body: socialCaptionsBodySchema }),
     socialCaptions
+  );
+  router.post(
+    '/board-generation',
+    aiRateLimiter,
+    validate({ body: boardGenerationBodySchema }),
+    boardGeneration
   );
   router.post('/chat', aiRateLimiter, validate({ body: chatBodySchema }), chat);
 

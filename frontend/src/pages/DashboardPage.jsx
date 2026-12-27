@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
-import { ArrowRight, Compass, FolderOpen, LayoutTemplate, Plus } from 'lucide-react';
+import { ArrowRight, Compass, FolderOpen, LayoutTemplate, Plus, Sparkles } from 'lucide-react';
 import {
   Badge,
   BoardCardSkeleton,
@@ -14,6 +14,8 @@ import {
 } from '@/components/ui';
 import { BoardCard } from '@/features/boards/BoardCard';
 import { BoardFormModal } from '@/features/boards/BoardFormModal';
+import { AIBoardGeneratorModal } from '@/features/aiBoard/AIBoardGeneratorModal';
+import { fetchAiStatus } from '@/store/slices/aiSlice';
 import { DashboardStats } from '@/features/boards/DashboardStats';
 import { OnboardingModal } from '@/features/onboarding/OnboardingModal';
 import { isFirstTimeLogin } from '@/features/onboarding/onboardingUtils';
@@ -42,6 +44,7 @@ export function DashboardPage() {
   );
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [aiCreateOpen, setAiCreateOpen] = useState(false);
   const [editingBoard, setEditingBoard] = useState(null);
   const [boardToDelete, setBoardToDelete] = useState(null);
   const [boardToArchive, setBoardToArchive] = useState(null);
@@ -181,14 +184,27 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <Button
-          variant="primary"
-          size="lg"
-          leftIcon={<Plus className="h-4 w-4" />}
-          onClick={() => setCreateOpen(true)}
-        >
-          Create Vision Board
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="secondary"
+            size="lg"
+            leftIcon={<Sparkles className="h-4 w-4 text-[var(--color-accent)]" />}
+            onClick={() => {
+              dispatch(fetchAiStatus());
+              setAiCreateOpen(true);
+            }}
+          >
+            Create Board with AI
+          </Button>
+          <Button
+            variant="primary"
+            size="lg"
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={() => setCreateOpen(true)}
+          >
+            Create Vision Board
+          </Button>
+        </div>
       </section>
 
       {/* Real DB statistics */}
@@ -318,6 +334,23 @@ export function DashboardPage() {
         onClose={() => setCreateOpen(false)}
         onSubmit={handleCreateSubmit}
       />
+
+      {aiCreateOpen && (
+        <AIBoardGeneratorModal
+          open={aiCreateOpen}
+          defaultTargetYear={defaultTargetYear}
+          onClose={() => setAiCreateOpen(false)}
+          onBoardCreated={(created) => {
+            setAiCreateOpen(false);
+            refreshOverview();
+            notification.success(
+              `Created "${created?.title || 'AI Vision Board'}".`,
+              'Board created'
+            );
+            if (created?._id) navigate(`/boards/${created._id}/editor`);
+          }}
+        />
+      )}
 
       <OnboardingModal
         open={showOnboarding}

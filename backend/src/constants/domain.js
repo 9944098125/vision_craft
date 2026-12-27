@@ -79,6 +79,7 @@ export const AI_OPERATIONS = Object.freeze([
   'board_review',
   'resize_recommendations',
   'social_captions',
+  'board_generation',
   'chat_assistant',
   'discovery_prompts',
   'image_generation',

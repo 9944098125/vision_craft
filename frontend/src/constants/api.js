@@ -51,6 +51,7 @@ export const API_ENDPOINTS = Object.freeze({
     REVIEW_BOARD: '/ai/review-board',
     RESIZE_RECOMMENDATIONS: '/ai/resize-recommendations',
     SOCIAL_CAPTIONS: '/ai/captions',
+    BOARD_GENERATION: '/ai/board-generation',
     CHAT: '/ai/chat',
   }),
   TEMPLATES: Object.freeze({

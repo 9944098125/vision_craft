@@ -8,6 +8,7 @@ import {
   deleteSavedPrompt,
   generateAffirmationsWithAi,
   generateBoardContentWithAi,
+  generateBoardDraftWithAi,
   generateCaptionsWithAi,
   generateGoalsWithAi,
   generateImagePromptWithAi,
@@ -270,6 +271,19 @@ export const socialCaptions = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     statusCode: HTTP_STATUS.OK,
     message: 'Social captions ready',
+    data,
+  });
+});
+
+export const boardGeneration = asyncHandler(async (req, res) => {
+  const data = await generateBoardDraftWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Vision board draft generated',
     data,
   });
 });

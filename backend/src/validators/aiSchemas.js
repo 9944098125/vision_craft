@@ -10,6 +10,11 @@ import {
   THEME_PRIORITIES,
 } from '../constants/domain.js';
 import {
+  BOARD_GEN_CATEGORIES,
+  BOARD_GEN_TIMEFRAMES,
+  BOARD_GEN_VISUAL_STYLES,
+} from '../constants/boardGeneration.js';
+import {
   SOCIAL_CAPTION_LENGTHS,
   SOCIAL_CAPTION_PLATFORM_IDS,
   SOCIAL_CAPTION_TONES,
@@ -265,6 +270,48 @@ export const socialCaptionsBodySchema = z
     avoidTexts: z.array(safeText(500)).max(3).optional().default([]),
   })
   .strict();
+
+export const boardGenerationBodySchema = z
+  .object({
+    theme: z
+      .string()
+      .trim()
+      .min(2, 'Enter a board theme or title (at least 2 characters)')
+      .max(120, 'Theme must be 120 characters or fewer'),
+    description: z
+      .string()
+      .trim()
+      .min(5, 'Briefly describe what you want to achieve (at least 5 characters)')
+      .max(1000, 'Description must be 1000 characters or fewer'),
+    context: safeText(600).optional(),
+    category: z.enum(BOARD_GEN_CATEGORIES).default('Personal Growth'),
+    customCategoryName: safeText(60).optional(),
+    timeframe: z.enum(BOARD_GEN_TIMEFRAMES).default('90_days'),
+    customTimeframe: safeText(80).optional(),
+    targetDate: z
+      .union([z.string().trim().min(1).max(40), z.null()])
+      .optional()
+      .refine(
+        (val) => val === undefined || val === null || !Number.isNaN(Date.parse(val)),
+        'Please provide a valid target date'
+      ),
+    desiredOutcomes: z.array(safeText(200)).max(5).optional().default([]),
+    milestones: z.array(safeText(200)).max(5).optional().default([]),
+    firstAction: safeText(240).optional(),
+    visualStyle: z.enum(BOARD_GEN_VISUAL_STYLES).default('Modern'),
+    paletteId: z.string().trim().max(64).optional(),
+    regenerate: z.boolean().optional().default(false),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.category === 'Custom' && !String(data.customCategoryName || '').trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['customCategoryName'],
+        message: 'Please provide a custom category name',
+      });
+    }
+  });
 
 export const chatBodySchema = z
   .object({
@@ -542,4 +589,59 @@ export const socialCaptionsOutputSchema = z.object({
     )
     .min(1)
     .max(3),
+});
+
+export const boardGenerationOutputSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().min(1).max(500),
+  category: z.string().trim().min(1).max(60),
+  theme: z.string().trim().min(1).max(100),
+  visualStyle: z.string().trim().min(1).max(60),
+  goals: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(120),
+        description: z.string().trim().max(360).default(''),
+        priority: z.enum(THEME_PRIORITIES).default('medium'),
+        timeframe: z.string().trim().max(80).default(''),
+        measurableOutcome: z.string().trim().max(240).optional().default(''),
+      })
+    )
+    .min(1)
+    .max(6),
+  milestones: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(140),
+        description: z.string().trim().max(280).default(''),
+        targetDate: z
+          .union([z.string().trim().max(40), z.null()])
+          .optional()
+          .default(null),
+      })
+    )
+    .max(6)
+    .default([]),
+  firstStepSection: z.object({
+    title: z.string().trim().min(1).max(80),
+    primaryAction: z.string().trim().min(1).max(200),
+    supportingActions: z.array(z.string().trim().min(1).max(180)).min(1).max(4),
+    timeframe: z.string().trim().min(1).max(80),
+    completionCriteria: z.string().trim().min(1).max(260),
+  }),
+  affirmations: z.array(z.string().trim().min(1).max(200)).min(1).max(5),
+  visualSuggestions: z
+    .array(
+      z.object({
+        description: z.string().trim().min(1).max(220),
+        searchTerms: z.array(z.string().trim().min(1).max(60)).min(1).max(4),
+        purpose: z.string().trim().max(120).default(''),
+      })
+    )
+    .min(1)
+    .max(5),
+  layoutSuggestion: z.object({
+    type: z.enum(SUPPORTED_LAYOUT_IDS).default('balanced-grid'),
+    description: z.string().trim().min(1).max(260),
+  }),
 });

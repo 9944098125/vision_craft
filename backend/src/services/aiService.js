@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
+import { resolveFirstStepSectionTitle } from '../constants/boardGeneration.js';
 import {
   SUPPORTED_COLOR_PALETTES,
   SUPPORTED_LAYOUT_IDS,
@@ -28,6 +29,7 @@ import { ApiError } from '../utils/apiError.js';
 import {
   affirmationGenerationOutputSchema,
   boardContentOutputSchema,
+  boardGenerationOutputSchema,
   boardOrganizationOutputSchema,
   boardReviewOutputSchema,
   captionGenerationOutputSchema,
@@ -48,6 +50,7 @@ import {
 import {
   buildAffirmationGenerationPrompt,
   buildBoardContentPrompt,
+  buildBoardGenerationPrompt,
   buildBoardOrganizationPrompt,
   buildBoardReviewPrompt,
   buildCaptionGenerationPrompt,
@@ -302,6 +305,7 @@ export function getPublicAiStatus() {
       boardReview: available,
       resizeRecommendations: available,
       socialCaptions: available,
+      boardGeneration: available,
       chatAssistant: available,
       imageGeneration: Boolean(imageStatus.enabled && imageStatus.configured),
     },
@@ -1075,6 +1079,110 @@ export async function generateSocialCaptionsWithAi(userId, input, signal) {
         maxHashtags: platformConfig.maxHashtags,
         strictLimit: platformConfig.strictLimit,
         captions,
+      };
+    },
+    signal,
+  });
+}
+
+export async function generateBoardDraftWithAi(userId, input, signal) {
+  const palette =
+    SUPPORTED_COLOR_PALETTES.find((p) => p.id === input.paletteId) || SUPPORTED_COLOR_PALETTES[0];
+  const firstStepTitle = resolveFirstStepSectionTitle({
+    targetDate: input.targetDate,
+    theme: input.theme,
+    description: input.description,
+  });
+  const effectiveCategory =
+    input.category === 'Custom' && input.customCategoryName
+      ? input.customCategoryName
+      : input.category;
+
+  return runAiGeneration({
+    userId,
+    operation: 'board_generation',
+    prompt: buildBoardGenerationPrompt(input, palette, firstStepTitle),
+    outputSchema: boardGenerationOutputSchema,
+    boardId: null,
+    cachePayload: input.regenerate
+      ? null
+      : {
+          theme: input.theme,
+          description: input.description,
+          category: effectiveCategory,
+          timeframe: input.timeframe,
+          customTimeframe: input.customTimeframe || '',
+          targetDate: input.targetDate || null,
+          visualStyle: input.visualStyle,
+          paletteId: palette.id,
+          outcomes: input.desiredOutcomes || [],
+          firstAction: input.firstAction || '',
+        },
+    transformResult(data) {
+      // Enforce trusted server-controlled palette, category, first-step heading,
+      // and layout allowlist; strip any accidentally emitted URLs from search terms.
+      const safeLayoutId = SUPPORTED_LAYOUT_IDS.includes(data.layoutSuggestion?.type)
+        ? data.layoutSuggestion.type
+        : 'balanced-grid';
+      const cleanVisuals = (data.visualSuggestions || []).map((item) => ({
+        description: String(item.description || '').trim(),
+        searchTerms: (item.searchTerms || [])
+          .map((term) => String(term || '').trim())
+          .filter((term) => term && !/https?:\/\//i.test(term))
+          .slice(0, 4),
+        purpose: String(item.purpose || '').trim(),
+      }));
+
+      return {
+        title: String(data.title || input.theme).slice(0, 120),
+        description: String(data.description || input.description).slice(0, 500),
+        category: input.category,
+        customCategoryName:
+          input.category === 'Custom'
+            ? String(input.customCategoryName || '').slice(0, 60)
+            : input.category === 'Business'
+              ? 'Business'
+              : '',
+        theme: String(data.theme || input.theme).slice(0, 100),
+        visualStyle: input.visualStyle,
+        colorPalette: {
+          id: palette.id,
+          name: palette.name,
+          bg: palette.bg,
+          accent: palette.accent,
+          colors: [palette.bg, palette.accent],
+        },
+        goals: (data.goals || []).map((g) => ({
+          title: String(g.title || '').trim(),
+          description: String(g.description || '').trim(),
+          priority: ['low', 'medium', 'high'].includes(g.priority) ? g.priority : 'medium',
+          timeframe: String(g.timeframe || '').trim(),
+          measurableOutcome: String(g.measurableOutcome || '').trim(),
+        })),
+        milestones: (data.milestones || []).map((m) => ({
+          title: String(m.title || '').trim(),
+          description: String(m.description || '').trim(),
+          targetDate: m.targetDate || null,
+        })),
+        firstStepSection: {
+          title: firstStepTitle,
+          primaryAction: String(data.firstStepSection?.primaryAction || '').trim(),
+          supportingActions: (data.firstStepSection?.supportingActions || [])
+            .map((a) => String(a || '').trim())
+            .filter(Boolean)
+            .slice(0, 4),
+          timeframe: String(data.firstStepSection?.timeframe || '').trim(),
+          completionCriteria: String(data.firstStepSection?.completionCriteria || '').trim(),
+        },
+        affirmations: (data.affirmations || [])
+          .map((a) => String(a || '').trim())
+          .filter(Boolean)
+          .slice(0, 5),
+        visualSuggestions: cleanVisuals.filter((v) => v.searchTerms.length > 0),
+        layoutSuggestion: {
+          type: safeLayoutId,
+          description: String(data.layoutSuggestion?.description || '').trim(),
+        },
       };
     },
     signal,

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
-import { Archive, FolderOpen, Grid2x2, List, Plus } from 'lucide-react';
+import { Archive, FolderOpen, Grid2x2, List, Plus, Sparkles } from 'lucide-react';
 import {
   BoardCardSkeleton,
   Button,
@@ -18,6 +18,8 @@ import {
 } from '@/components/ui';
 import { BoardCard } from '@/features/boards/BoardCard';
 import { BoardFormModal } from '@/features/boards/BoardFormModal';
+import { AIBoardGeneratorModal } from '@/features/aiBoard/AIBoardGeneratorModal';
+import { fetchAiStatus } from '@/store/slices/aiSlice';
 import {
   archiveBoard,
   createBoard,
@@ -74,6 +76,7 @@ export function BoardsPage() {
   const [searchDraft, setSearchDraft] = useState(urlSearch);
   const [viewMode, setViewMode] = useState('grid');
   const [createOpen, setCreateOpen] = useState(false);
+  const [aiCreateOpen, setAiCreateOpen] = useState(false);
   const [editingBoard, setEditingBoard] = useState(null);
   const [boardToArchive, setBoardToArchive] = useState(null);
   const [boardToDelete, setBoardToDelete] = useState(null);
@@ -266,14 +269,27 @@ export function BoardsPage() {
           </p>
         </div>
 
-        <Button
-          variant="primary"
-          size="md"
-          leftIcon={<Plus className="h-4 w-4" />}
-          onClick={() => setCreateOpen(true)}
-        >
-          Create Vision Board
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="secondary"
+            size="md"
+            leftIcon={<Sparkles className="h-4 w-4 text-[var(--color-accent)]" />}
+            onClick={() => {
+              dispatch(fetchAiStatus());
+              setAiCreateOpen(true);
+            }}
+          >
+            Create Board with AI
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={() => setCreateOpen(true)}
+          >
+            Create Vision Board
+          </Button>
+        </div>
       </div>
 
       {/* Tabs + Controls */}
@@ -459,6 +475,23 @@ export function BoardsPage() {
         onClose={() => setCreateOpen(false)}
         onSubmit={handleCreateSubmit}
       />
+
+      {aiCreateOpen && (
+        <AIBoardGeneratorModal
+          open={aiCreateOpen}
+          defaultTargetYear={defaultTargetYear}
+          onClose={() => setAiCreateOpen(false)}
+          onBoardCreated={(created) => {
+            setAiCreateOpen(false);
+            refetchList();
+            notification.success(
+              `Created "${created?.title || 'AI Vision Board'}".`,
+              'Board created'
+            );
+            if (created?._id) navigate(`/boards/${created._id}/editor`);
+          }}
+        />
+      )}
 
       <BoardFormModal
         open={Boolean(editingBoard)}
