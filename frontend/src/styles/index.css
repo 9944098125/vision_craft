@@ -313,26 +313,88 @@ html[data-theme='dark'] {
   font-style: normal;
 }
 
-.vc-quill .ql-stroke {
-  stroke: var(--color-muted);
+.vc-quill .ql-snow .ql-stroke {
+  stroke: var(--color-ink-secondary);
 }
 
-.vc-quill .ql-fill {
-  fill: var(--color-muted);
+.vc-quill .ql-snow .ql-fill,
+.vc-quill .ql-snow .ql-stroke.ql-fill {
+  fill: var(--color-ink-secondary);
 }
 
-.vc-quill .ql-picker-label {
+.vc-quill .ql-snow .ql-picker,
+.vc-quill .ql-snow .ql-picker-label {
   color: var(--color-ink-secondary);
 }
 
-.vc-quill .ql-toolbar button:hover .ql-stroke,
-.vc-quill .ql-toolbar button.ql-active .ql-stroke {
+.vc-quill .ql-snow .ql-picker-options {
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-md);
+}
+
+.vc-quill .ql-snow .ql-picker-item {
+  color: var(--color-ink);
+}
+
+.vc-quill .ql-snow .ql-picker-item:hover,
+.vc-quill .ql-snow .ql-picker-item.ql-selected {
+  color: var(--color-accent);
+}
+
+html[data-theme='dark'] .vc-quill .ql-snow .ql-stroke {
+  stroke: #ffffff;
+}
+
+html[data-theme='dark'] .vc-quill .ql-snow .ql-fill,
+html[data-theme='dark'] .vc-quill .ql-snow .ql-stroke.ql-fill {
+  fill: #ffffff;
+}
+
+html[data-theme='dark'] .vc-quill .ql-snow .ql-picker,
+html[data-theme='dark'] .vc-quill .ql-snow .ql-picker-label {
+  color: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme='system'] .vc-quill .ql-snow .ql-stroke {
+    stroke: #ffffff;
+  }
+
+  html[data-theme='system'] .vc-quill .ql-snow .ql-fill,
+  html[data-theme='system'] .vc-quill .ql-snow .ql-stroke.ql-fill {
+    fill: #ffffff;
+  }
+
+  html[data-theme='system'] .vc-quill .ql-snow .ql-picker,
+  html[data-theme='system'] .vc-quill .ql-snow .ql-picker-label {
+    color: #ffffff;
+  }
+}
+
+.vc-quill .ql-snow.ql-toolbar button:hover .ql-stroke,
+.vc-quill .ql-snow.ql-toolbar button:focus-visible .ql-stroke,
+.vc-quill .ql-snow.ql-toolbar button.ql-active .ql-stroke,
+.vc-quill .ql-snow .ql-picker-label:hover .ql-stroke,
+.vc-quill .ql-snow .ql-picker-label.ql-active .ql-stroke {
   stroke: var(--color-accent);
 }
 
-.vc-quill .ql-toolbar button:hover .ql-fill,
-.vc-quill .ql-toolbar button.ql-active .ql-fill {
+.vc-quill .ql-snow.ql-toolbar button:hover .ql-fill,
+.vc-quill .ql-snow.ql-toolbar button:focus-visible .ql-fill,
+.vc-quill .ql-snow.ql-toolbar button.ql-active .ql-fill,
+.vc-quill .ql-snow .ql-picker-label:hover .ql-fill,
+.vc-quill .ql-snow .ql-picker-label.ql-active .ql-fill {
   fill: var(--color-accent);
+}
+
+.vc-quill .ql-snow.ql-toolbar button:hover,
+.vc-quill .ql-snow.ql-toolbar button.ql-active,
+.vc-quill .ql-snow .ql-picker-label:hover,
+.vc-quill .ql-snow .ql-picker-label.ql-active {
+  color: var(--color-accent);
 }
 
 /* Rich text rendering styles on canvas, preview, export, and public viewer */
