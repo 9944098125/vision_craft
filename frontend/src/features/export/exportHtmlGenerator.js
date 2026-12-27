@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { STICKER_ICON_MAP } from '@/features/editor/editorConstants';
+import { isRichTextHtml, sanitizeRichTextHtml } from '@/features/editor/richTextUtils';
 import { imageToDataUrl, isSafeExportImageUrl } from './exportAssetResolver';
 import { MAX_EMBEDDED_HTML_BYTES } from './exportConstants';
 
@@ -182,7 +183,11 @@ export function generateStandaloneHtml({
         const padCqw = ((Number(styles.padding ?? 8) / cw) * 100).toFixed(3);
         const letterSpacingCqw = ((Number(styles.letterSpacing || 0) / cw) * 100).toFixed(3);
         const textStyle = `font-family:${fontFamily};font-size:${fontCqw}cqw;font-weight:${fontWeight};color:${color};text-align:${align};line-height:${lineHeight};letter-spacing:${letterSpacingCqw}cqw;padding:${padCqw}cqw;`;
-        return `<div class="vc-el vc-el-text" style="${outerStyle}"><div class="vc-text-inner" style="${textStyle}">${escapeHtml(content.text || '')}</div></div>`;
+        const rawText = content.text || '';
+        const renderedText = isRichTextHtml(rawText)
+          ? sanitizeRichTextHtml(rawText)
+          : escapeHtml(rawText);
+        return `<div class="vc-el vc-el-text" style="${outerStyle}"><div class="vc-text-inner vc-rich-text" style="${textStyle}">${renderedText}</div></div>`;
       }
 
       if (el.type === 'shape') {
@@ -284,6 +289,17 @@ export function generateStandaloneHtml({
       white-space: pre-wrap;
       word-break: break-word;
     }
+    .vc-rich-text p { margin: 0 0 0.25em; }
+    .vc-rich-text p:last-child { margin-bottom: 0; }
+    .vc-rich-text ul { list-style: disc; padding-left: 1.35em; margin: 0.2em 0; }
+    .vc-rich-text ol { list-style: decimal; padding-left: 1.35em; margin: 0.2em 0; }
+    .vc-rich-text blockquote { border-left: 3px solid #9a5b32; padding-left: 0.7em; margin: 0.3em 0; }
+    .vc-rich-text h1 { font-size: 1.5em; font-weight: 800; margin: 0.15em 0; }
+    .vc-rich-text h2 { font-size: 1.25em; font-weight: 800; margin: 0.15em 0; }
+    .vc-rich-text h3 { font-size: 1.1em; font-weight: 700; margin: 0.15em 0; }
+    .vc-rich-text .ql-align-center { text-align: center; }
+    .vc-rich-text .ql-align-right { text-align: right; }
+    .vc-rich-text .ql-align-justify { text-align: justify; }
     .vc-el-sticker {
       display: flex;
       align-items: center;

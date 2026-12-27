@@ -62,6 +62,7 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
   const [inputText, setInputText] = useState('');
   const [dismissedKeys, setDismissedKeys] = useState([]);
   const [editedGoalFields, setEditedGoalFields] = useState(null);
+  const [editedPromptText, setEditedPromptText] = useState('');
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [savedPromptDone, setSavedPromptDone] = useState(false);
 
@@ -101,6 +102,13 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
         suggestedTimeframe: result.suggestedTimeframe || '',
         suggestedMotivation: result.suggestedMotivation || '',
       });
+    }
+    if (
+      feature === 'generateImagePrompt' &&
+      result?.prompt &&
+      activeFeature === 'generateImagePrompt'
+    ) {
+      setEditedPromptText(result.prompt);
     }
   }, [feature, result, activeFeature]);
 
@@ -751,7 +759,8 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
                   <Textarea
                     label={`Image-generation prompt (${result.aspectRatio || aspectRatio})`}
                     rows={4}
-                    defaultValue={result.prompt}
+                    value={editedPromptText}
+                    onChange={(e) => setEditedPromptText(e.target.value)}
                     id="ai-generated-image-prompt"
                   />
                   {result.negativePrompt && (
@@ -794,8 +803,7 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
                         )
                       }
                       onClick={async () => {
-                        const el = document.getElementById('ai-generated-image-prompt');
-                        const text = el?.value || result.prompt;
+                        const text = editedPromptText || result.prompt;
                         const res = await dispatch(
                           saveAiPrompt({
                             sceneDescription: inputText.trim(),
@@ -826,8 +834,7 @@ export function AIAssistModal({ open, feature, context = {}, onClose, onAccept }
                         )
                       }
                       onClick={async () => {
-                        const el = document.getElementById('ai-generated-image-prompt');
-                        const text = el?.value || result.prompt;
+                        const text = editedPromptText || result.prompt;
                         try {
                           await navigator.clipboard.writeText(text);
                           setCopiedPrompt(true);

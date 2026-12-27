@@ -15,9 +15,11 @@ import {
   Trash2,
   Unlock,
 } from 'lucide-react';
-import { Button, IconButton, Input, Select, Switch, Textarea } from '@/components/ui';
+import { Button, IconButton, Input, Select, Switch } from '@/components/ui';
 import { AIAssistButton } from '@/features/ai/AIAssistButton';
 import { cn } from '@/utils/cn';
+import { RichTextField } from './RichTextField';
+import { stripHtmlToPlainText } from './richTextUtils';
 import {
   BACKGROUND_SWATCHES,
   COLOR_PALETTE,
@@ -363,13 +365,11 @@ export function EditorPropertiesPanel({
             {/* Text controls */}
             {element.type === 'text' && (
               <div className="space-y-3 border-t border-[var(--color-border)] pt-3">
-                <Textarea
+                <RichTextField
+                  key={element.id}
                   label="Text"
-                  rows={3}
                   value={element.content?.text || ''}
-                  onChange={(e) =>
-                    onUpdateElement(element.id, { content: { text: e.target.value } })
-                  }
+                  onChange={(html) => onUpdateElement(element.id, { content: { text: html } })}
                 />
                 {onOpenAiAssist && (
                   <div className="flex flex-wrap gap-1.5">
@@ -382,7 +382,9 @@ export function EditorPropertiesPanel({
                           feature: 'generateCaptions',
                           elementId: element.id,
                           context: {
-                            goal: element.content?.text || 'Vision board goal',
+                            goal:
+                              stripHtmlToPlainText(element.content?.text || '') ||
+                              'Vision board goal',
                           },
                         })
                       }
@@ -396,7 +398,9 @@ export function EditorPropertiesPanel({
                           feature: 'generateAffirmations',
                           elementId: element.id,
                           context: {
-                            goal: element.content?.text || 'Personal growth',
+                            goal:
+                              stripHtmlToPlainText(element.content?.text || '') ||
+                              'Personal growth',
                           },
                         })
                       }

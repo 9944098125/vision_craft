@@ -28,6 +28,11 @@ export function Modal({
   const descriptionId = useId();
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -37,12 +42,15 @@ export function Modal({
     document.body.style.overflow = 'hidden';
 
     const focusTimer = setTimeout(() => {
-      dialogRef.current?.focus();
+      // Only move initial focus to the dialog if nothing inside the dialog already has focus
+      if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
+        dialogRef.current.focus();
+      }
     }, 20);
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        onClose?.();
+        onCloseRef.current?.();
       }
     };
 
@@ -55,7 +63,7 @@ export function Modal({
         previousFocusRef.current.focus();
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const portalTarget = typeof document !== 'undefined' ? document.body : null;
   if (!portalTarget) return null;

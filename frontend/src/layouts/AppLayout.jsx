@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  Bell,
   Compass,
   FolderKanban,
   Home,
@@ -13,7 +12,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  Search,
   Settings,
   ShieldCheck,
   User,
@@ -256,50 +254,6 @@ export function AppLayout() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Link to="/boards" className="hidden sm:inline-flex">
-              <Button variant="ghost" size="sm" leftIcon={<Search className="h-4 w-4" />}>
-                Search
-              </Button>
-            </Link>
-
-            <Dropdown
-              widthClass="w-72"
-              trigger={
-                <IconButton label="Notifications">
-                  <span className="relative inline-flex">
-                    <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
-                    <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[var(--color-accent)] ring-2 ring-[var(--color-surface)]" />
-                  </span>
-                </IconButton>
-              }
-            >
-              <div className="p-2.5">
-                <p className="text-xs font-semibold text-[var(--color-ink)]">Notifications</p>
-                <div className="mt-2.5 rounded-[var(--radius-md)] bg-[var(--color-canvas)] p-3">
-                  <p className="text-xs font-medium text-[var(--color-ink)]">
-                    Design system preview ready
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)]">
-                    Explore the sample boards, templates, and editor layout shell.
-                  </p>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  fullWidth
-                  className="mt-2"
-                  onClick={() =>
-                    notification.info(
-                      'Real-time notifications will connect when backend features ship.',
-                      'Preview Notice'
-                    )
-                  }
-                >
-                  Test toast notification
-                </Button>
-              </div>
-            </Dropdown>
-
             <Dropdown
               items={profileMenuItems}
               trigger={

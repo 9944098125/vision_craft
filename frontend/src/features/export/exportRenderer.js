@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { STICKER_ICON_MAP } from '@/features/editor/editorConstants';
+import { stripHtmlToPlainText } from '@/features/editor/richTextUtils';
 import { DEFAULT_JPG_QUALITY, SUPPORTED_EXPORT_ELEMENT_TYPES } from './exportConstants';
 import { computeFitFillRect, validateExportDimensions } from './exportPresets';
 
@@ -146,7 +147,7 @@ function drawTextElement(ctx, element) {
   ctx.textBaseline = 'top';
   ctx.textAlign = textAlign;
 
-  const lines = wrapTextLines(ctx, content.text || '', maxWidth, letterSpacing);
+  const lines = wrapTextLines(ctx, stripHtmlToPlainText(content.text || ''), maxWidth, letterSpacing);
   const anchorX =
     textAlign === 'center'
       ? element.width / 2

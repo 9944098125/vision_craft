@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -38,6 +38,11 @@ export function Drawer({
 }) {
   const titleId = useId();
   const variant = DRAWER_VARIANTS[side] || DRAWER_VARIANTS.right;
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -46,7 +51,7 @@ export function Drawer({
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        onClose?.();
+        onCloseRef.current?.();
       }
     };
 
@@ -55,7 +60,7 @@ export function Drawer({
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const portalTarget = typeof document !== 'undefined' ? document.body : null;
   if (!portalTarget) return null;

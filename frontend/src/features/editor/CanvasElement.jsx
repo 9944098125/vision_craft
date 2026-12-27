@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { ImageOff, Lock, RotateCw } from 'lucide-react';
 import { STICKER_ICON_MAP } from './editorConstants';
+import { isRichTextHtml, sanitizeRichTextHtml } from './richTextUtils';
 import { cn } from '@/utils/cn';
 
 const SHADOW_MAP = {
@@ -77,7 +78,7 @@ export const CanvasElement = memo(function CanvasElement({
 
   const handleDoubleClick = (e) => {
     if (previewMode || element.locked) return;
-    if (element.type === 'text') {
+    if (element.type === 'text' && !isRichTextHtml(element.content?.text || '')) {
       e.stopPropagation();
       onEnterTextEdit?.(element.id);
     }
@@ -180,6 +181,21 @@ export const CanvasElement = memo(function CanvasElement({
                 letterSpacing: `${styles.letterSpacing || 0}px`,
                 padding: `${styles.padding ?? 8}px`,
               }}
+            />
+          ) : isRichTextHtml(content.text || '') ? (
+            <div
+              className="vc-rich-text h-full w-full break-words"
+              style={{
+                fontFamily: styles.fontFamily || 'Poppins, sans-serif',
+                fontSize: `${styles.fontSize || 24}px`,
+                fontWeight: styles.fontWeight || 600,
+                color: styles.color || '#1C1917',
+                textAlign: styles.textAlign || 'left',
+                lineHeight: styles.lineHeight || 1.35,
+                letterSpacing: `${styles.letterSpacing || 0}px`,
+                padding: `${styles.padding ?? 8}px`,
+              }}
+              dangerouslySetInnerHTML={{ __html: sanitizeRichTextHtml(content.text || '') }}
             />
           ) : (
             <div

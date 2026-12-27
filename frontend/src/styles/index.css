@@ -275,3 +275,122 @@ html[data-theme='dark'] {
 .vc-select::picker-icon {
   display: none;
 }
+
+/* Rich text (react-quill-new) studio theme integration */
+.vc-quill .ql-toolbar.ql-snow {
+  border: 1px solid var(--color-border);
+  border-bottom: none;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--color-canvas);
+  padding: 6px;
+  font-family: var(--font-sans);
+}
+
+.vc-quill .ql-toolbar.ql-snow .ql-formats {
+  margin-right: 6px;
+}
+
+.vc-quill .ql-container.ql-snow {
+  border: 1px solid var(--color-border);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  min-height: 120px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.vc-quill .ql-editor {
+  min-height: 120px;
+  line-height: 1.5;
+  padding: 10px 12px;
+}
+
+.vc-quill .ql-editor.ql-blank::before {
+  color: var(--color-subtle);
+  font-style: normal;
+}
+
+.vc-quill .ql-stroke {
+  stroke: var(--color-muted);
+}
+
+.vc-quill .ql-fill {
+  fill: var(--color-muted);
+}
+
+.vc-quill .ql-picker-label {
+  color: var(--color-ink-secondary);
+}
+
+.vc-quill .ql-toolbar button:hover .ql-stroke,
+.vc-quill .ql-toolbar button.ql-active .ql-stroke {
+  stroke: var(--color-accent);
+}
+
+.vc-quill .ql-toolbar button:hover .ql-fill,
+.vc-quill .ql-toolbar button.ql-active .ql-fill {
+  fill: var(--color-accent);
+}
+
+/* Rich text rendering styles on canvas, preview, export, and public viewer */
+.vc-rich-text p {
+  margin: 0 0 0.25em;
+}
+.vc-rich-text p:last-child {
+  margin-bottom: 0;
+}
+.vc-rich-text ul {
+  list-style: disc;
+  padding-left: 1.35em;
+  margin: 0.2em 0;
+}
+.vc-rich-text ol {
+  list-style: decimal;
+  padding-left: 1.35em;
+  margin: 0.2em 0;
+}
+.vc-rich-text li {
+  margin: 0.1em 0;
+}
+.vc-rich-text blockquote {
+  border-left: 3px solid var(--color-accent);
+  padding-left: 0.7em;
+  margin: 0.3em 0;
+  opacity: 0.9;
+}
+.vc-rich-text h1 {
+  font-size: 1.5em;
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 0.15em 0;
+}
+.vc-rich-text h2 {
+  font-size: 1.25em;
+  font-weight: 800;
+  line-height: 1.2;
+  margin: 0.15em 0;
+}
+.vc-rich-text h3 {
+  font-size: 1.1em;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0.15em 0;
+}
+.vc-rich-text .ql-align-center {
+  text-align: center;
+}
+.vc-rich-text .ql-align-right {
+  text-align: right;
+}
+.vc-rich-text .ql-align-justify {
+  text-align: justify;
+}
+.vc-rich-text .ql-indent-1 {
+  padding-left: 1.5em;
+}
+.vc-rich-text .ql-indent-2 {
+  padding-left: 3em;
+}

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ImageOff, LockKeyhole, Sparkles } from 'lucide-react';
 import { Button, Input, Spinner } from '@/components/ui';
 import { STICKER_ICON_MAP } from '@/features/editor/editorConstants';
+import { isRichTextHtml, sanitizeRichTextHtml } from '@/features/editor/richTextUtils';
 import {
   getPublicBoardShareRequest,
   verifyPublicSharePasswordRequest,
@@ -81,23 +82,39 @@ function SharedCanvas({ board }) {
                     Image unavailable
                   </div>
                 ))}
-              {element.type === 'text' && (
-                <div
-                  className="h-full w-full overflow-hidden whitespace-pre-wrap break-words"
-                  style={{
-                    fontFamily: style.fontFamily || 'Poppins, sans-serif',
-                    fontSize: `clamp(8px, ${((style.fontSize || 24) / canvas.width) * 100}cqw, ${style.fontSize || 24}px)`,
-                    fontWeight: style.fontWeight || 600,
-                    color: style.color || '#1C1917',
-                    textAlign: style.textAlign || 'left',
-                    lineHeight: style.lineHeight || 1.35,
-                    letterSpacing: `${style.letterSpacing || 0}px`,
-                    padding: `${style.padding ?? 8}px`,
-                  }}
-                >
-                  {content.text}
-                </div>
-              )}
+              {element.type === 'text' &&
+                (isRichTextHtml(content.text || '') ? (
+                  <div
+                    className="vc-rich-text h-full w-full overflow-hidden break-words"
+                    style={{
+                      fontFamily: style.fontFamily || 'Poppins, sans-serif',
+                      fontSize: `clamp(8px, ${((style.fontSize || 24) / canvas.width) * 100}cqw, ${style.fontSize || 24}px)`,
+                      fontWeight: style.fontWeight || 600,
+                      color: style.color || '#1C1917',
+                      textAlign: style.textAlign || 'left',
+                      lineHeight: style.lineHeight || 1.35,
+                      letterSpacing: `${style.letterSpacing || 0}px`,
+                      padding: `${style.padding ?? 8}px`,
+                    }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeRichTextHtml(content.text || '') }}
+                  />
+                ) : (
+                  <div
+                    className="h-full w-full overflow-hidden whitespace-pre-wrap break-words"
+                    style={{
+                      fontFamily: style.fontFamily || 'Poppins, sans-serif',
+                      fontSize: `clamp(8px, ${((style.fontSize || 24) / canvas.width) * 100}cqw, ${style.fontSize || 24}px)`,
+                      fontWeight: style.fontWeight || 600,
+                      color: style.color || '#1C1917',
+                      textAlign: style.textAlign || 'left',
+                      lineHeight: style.lineHeight || 1.35,
+                      letterSpacing: `${style.letterSpacing || 0}px`,
+                      padding: `${style.padding ?? 8}px`,
+                    }}
+                  >
+                    {content.text}
+                  </div>
+                ))}
               {element.type === 'shape' && <div className="h-full w-full" />}
               {element.type === 'sticker' && Sticker && (
                 <Sticker

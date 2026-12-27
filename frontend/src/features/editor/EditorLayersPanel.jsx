@@ -16,6 +16,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Lock, Trash2, Unlock } from 'lucide-react';
 import { IconButton } from '@/components/ui';
 import { cn } from '@/utils/cn';
+import { stripHtmlToPlainText } from './richTextUtils';
 
 function SortableLayerItem({
   element,
@@ -174,7 +175,9 @@ export function EditorLayersPanel({
               {orderedLayers.map((el) => {
                 const label =
                   el.metadata?.label ||
-                  (el.type === 'text' ? (el.content?.text || 'Text').slice(0, 20) : el.type);
+                  (el.type === 'text'
+                    ? (stripHtmlToPlainText(el.content?.text || '') || 'Text').slice(0, 20)
+                    : el.type);
                 return (
                   <SortableLayerItem
                     key={el.id}

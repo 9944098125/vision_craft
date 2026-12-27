@@ -1,4 +1,5 @@
 import { STICKER_ICON_MAP } from '@/features/editor/editorConstants';
+import { isRichTextHtml, sanitizeRichTextHtml } from '@/features/editor/richTextUtils';
 import { computeFitFillRect } from './exportPresets';
 
 export function ExportPreview({
@@ -133,23 +134,39 @@ export function ExportPreview({
                     style={{ objectFit: content.fit || 'cover' }}
                   />
                 )}
-                {el.type === 'text' && (
-                  <div
-                    className="h-full w-full whitespace-pre-wrap break-words"
-                    style={{
-                      fontFamily: styles.fontFamily || 'Poppins, sans-serif',
-                      fontSize: `${styles.fontSize || 24}px`,
-                      fontWeight: styles.fontWeight || 600,
-                      color: styles.color || '#1C1917',
-                      textAlign: styles.textAlign || 'left',
-                      lineHeight: styles.lineHeight || 1.35,
-                      letterSpacing: `${styles.letterSpacing || 0}px`,
-                      padding: `${styles.padding ?? 8}px`,
-                    }}
-                  >
-                    {content.text || ''}
-                  </div>
-                )}
+                {el.type === 'text' &&
+                  (isRichTextHtml(content.text || '') ? (
+                    <div
+                      className="vc-rich-text h-full w-full break-words"
+                      style={{
+                        fontFamily: styles.fontFamily || 'Poppins, sans-serif',
+                        fontSize: `${styles.fontSize || 24}px`,
+                        fontWeight: styles.fontWeight || 600,
+                        color: styles.color || '#1C1917',
+                        textAlign: styles.textAlign || 'left',
+                        lineHeight: styles.lineHeight || 1.35,
+                        letterSpacing: `${styles.letterSpacing || 0}px`,
+                        padding: `${styles.padding ?? 8}px`,
+                      }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeRichTextHtml(content.text || '') }}
+                    />
+                  ) : (
+                    <div
+                      className="h-full w-full whitespace-pre-wrap break-words"
+                      style={{
+                        fontFamily: styles.fontFamily || 'Poppins, sans-serif',
+                        fontSize: `${styles.fontSize || 24}px`,
+                        fontWeight: styles.fontWeight || 600,
+                        color: styles.color || '#1C1917',
+                        textAlign: styles.textAlign || 'left',
+                        lineHeight: styles.lineHeight || 1.35,
+                        letterSpacing: `${styles.letterSpacing || 0}px`,
+                        padding: `${styles.padding ?? 8}px`,
+                      }}
+                    >
+                      {content.text || ''}
+                    </div>
+                  ))}
                 {el.type === 'sticker' && StickerIcon && (
                   <StickerIcon
                     className="h-[88%] w-[88%]"
