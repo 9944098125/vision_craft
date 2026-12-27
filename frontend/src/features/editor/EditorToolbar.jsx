@@ -240,29 +240,23 @@ export function EditorToolbar({
         )}
 
         {!previewMode && (
-          <Tooltip content="Generate Caption" placement="bottom">
-            <IconButton
-              label="Generate Caption"
-              size="sm"
-              className="hidden md:inline-flex"
-              onClick={onOpenCaptions}
-            >
-              <MessageSquareText className="h-4 w-4" aria-hidden="true" />
-            </IconButton>
-          </Tooltip>
+          <span className="hidden md:inline-flex">
+            <Tooltip content="Generate Caption" placement="bottom">
+              <IconButton label="Generate Caption" size="sm" onClick={onOpenCaptions}>
+                <MessageSquareText className="h-4 w-4" aria-hidden="true" />
+              </IconButton>
+            </Tooltip>
+          </span>
         )}
 
         {!previewMode && (
-          <Tooltip content="Resize for Social Media" placement="bottom">
-            <IconButton
-              label="Resize for Social Media"
-              size="sm"
-              className="hidden sm:inline-flex"
-              onClick={onOpenResizer}
-            >
-              <Scaling className="h-4 w-4" aria-hidden="true" />
-            </IconButton>
-          </Tooltip>
+          <span className="hidden md:inline-flex">
+            <Tooltip content="Resize for Social Media" placement="bottom">
+              <IconButton label="Resize for Social Media" size="sm" onClick={onOpenResizer}>
+                <Scaling className="h-4 w-4" aria-hidden="true" />
+              </IconButton>
+            </Tooltip>
+          </span>
         )}
 
         {!previewMode && (
