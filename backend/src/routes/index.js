@@ -7,6 +7,7 @@ import templateRoutes from './templateRoutes.js';
 import visionRoutes from './visionRoutes.js';
 import { createAiRouter } from './aiRoutes.js';
 import { createPublicSharingRouter, ownerSharingRouter } from './sharingRoutes.js';
+import { createPublicWebsiteRouter, ownerWebsiteRouter } from './websiteRoutes.js';
 
 export function createApiRouter(options = {}) {
   const router = Router();
@@ -14,9 +15,14 @@ export function createApiRouter(options = {}) {
   router.use('/health', healthRoutes);
   router.use('/auth', createAuthRouter({ enableAuthRateLimit: options.enableRateLimit !== false }));
   router.use('/', ownerSharingRouter);
+  router.use('/', ownerWebsiteRouter);
   router.use(
     '/public',
     createPublicSharingRouter({ enableRateLimit: options.enableRateLimit !== false })
+  );
+  router.use(
+    '/public',
+    createPublicWebsiteRouter({ enableRateLimit: options.enableRateLimit !== false })
   );
   router.use('/boards', boardRoutes);
   router.use('/vision', visionRoutes);

@@ -840,3 +840,29 @@ Authenticated users can launch **"Create Board with AI"** from `/dashboard` or `
 ### Manual Browser Verification Checklist (Pending)
 
 Verify at `1440×900`, `1280×800`, `768×1024`, `390×844`, and `375×812` with browser-reported viewport dimensions: open `"Create Board with AI"` from `/dashboard` and `/boards`, verify validation, step navigation, cancel/retry, preview editing, month-aware first step heading, explicit creation redirecting into `/boards/:id/editor`, and no horizontal overflow or clipped modal controls.
+
+## Board-to-Website Converter (Prompt 20)
+
+Authenticated users can turn any existing vision board into a standalone, responsive mini-website without modifying the original board or silently changing its sharing privacy. Launch **"Convert to Website"** from `/boards/:boardId` or from the editor's `More` menu.
+
+### Layouts, Content & Clickable Image Notes
+
+- **6 distinct responsive layouts:** `editorial`, `masonry`, `portfolio`, `minimal`, `magazine`, and `grid` — rendered through a single shared React component (`WebsiteSiteRenderer.jsx`) with **zero** iframes and **zero** `dangerouslySetInnerHTML`.
+- **Configurable sections:** Hero, About this vision, Goals, Image gallery, Milestones, Affirmations, and Closing message (toggle visibility, reorder, edit headings/descriptions).
+- **Clickable image notes:** Attach a title, description, optional related goal, optional `http(s):` external link (`rel="noopener noreferrer"`), and visibility toggle per image inside `BoardWebsite.imageNotes` without altering canvas elements. Published sites open an accessible keyboard-friendly dialog (`Escape` to close, focus restore).
+- **Theme customization:** Light/dark appearance mode, accent & surface color presets, existing `TYPOGRAPHY_PAIRINGS`, and hero image picker.
+
+### Data Model & API Endpoints
+
+- **Model:** `BoardWebsite` (`backend/src/models/BoardWebsite.js`) — one configuration per board (`boardId` unique), unique lowercase `slug`, `status` (`draft` | `published`), `publishedAt`, `theme`, `sections`, and `imageNotes`.
+- `POST /api/v1/boards/:boardId/website` — create draft (auto-generates unique slug; never auto-publishes).
+- `GET /api/v1/boards/:boardId/website` — retrieve owner configuration (`Cache-Control: no-store`).
+- `PATCH /api/v1/boards/:boardId/website` — update draft config (`409 SLUG_TAKEN` on slug collision).
+- `POST /api/v1/boards/:boardId/website/publish` — requires `{ confirmPublic: true }`; leaves `VisionBoard.visibility` unchanged.
+- `POST /api/v1/boards/:boardId/website/unpublish` — immediately disables public access (`status: 'draft'`).
+- `GET /api/v1/public/websites/:slug` — rate-limited (`60/min` per IP/slug) read-only allowlist DTO served only while `status === 'published'` and parent board is not deleted; excludes `ownerId`, `boardId`, emails, disabled sections, and hidden notes.
+- **Public Route:** `/site/:slug` (`WebsitePublicPage.jsx`) with dynamic `<title>`, `<meta name="description">`, semantic landmarks, and clean not-found state for unpublished/missing slugs.
+
+### Manual Browser Verification Checklist (Pending)
+
+Verify at `1440×900`, `1280×800`, `768×1024`, `390×844`, and `375×812` with browser-reported viewport dimensions: open `"Convert to Website"` from `/boards/:boardId` and editor `More` menu, switch all 6 layouts, toggle sections/order, attach image notes, test desktop/mobile preview toggle, save draft, confirm publish modal, copy `/site/:slug`, open public page without auth, test image-note dialog & Escape close, unpublish, and confirm original board remains private and unchanged.

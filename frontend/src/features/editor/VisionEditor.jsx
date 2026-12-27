@@ -45,6 +45,7 @@ import { AIAssistModal } from '@/features/ai/AIAssistModal';
 import { ExportModal } from '@/features/export/ExportModal';
 import { SocialMediaResizer } from '@/features/resizer/SocialMediaResizer';
 import { CaptionGenerator } from '@/features/captions/CaptionGenerator';
+import { BoardWebsiteBuilder } from '@/features/website/BoardWebsiteBuilder';
 import { getEditorDocumentRequest } from '@/services/editorService';
 import { useNotification } from '@/hooks/useNotification';
 import { computeDocumentSignature, createAutosaveCoordinator } from './autosaveCoordinator';
@@ -149,6 +150,7 @@ export function VisionEditor({ boardId }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [resizerOpen, setResizerOpen] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
+  const [websiteOpen, setWebsiteOpen] = useState(false);
   const [conflictModalOpen, setConflictModalOpen] = useState(false);
   const [pendingRecoveryDraft, setPendingRecoveryDraft] = useState(null);
   const [pendingTemplate, setPendingTemplate] = useState(null);
@@ -889,6 +891,7 @@ export function VisionEditor({ boardId }) {
         onOpenExport={() => setExportOpen(true)}
         onOpenResizer={() => setResizerOpen(true)}
         onOpenCaptions={() => setCaptionOpen(true)}
+        onOpenWebsite={() => setWebsiteOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onToggleLeftDrawer={() => setLeftDrawerOpen(true)}
         onToggleRightDrawer={() => setRightDrawerOpen(true)}
@@ -1203,6 +1206,17 @@ export function VisionEditor({ boardId }) {
           boardId={boardId}
           boardTitle={board?.title}
           onClose={() => setCaptionOpen(false)}
+          onNotify={(msg, isErr) => (isErr ? notification.error(msg) : notification.success(msg))}
+        />
+      )}
+
+      {/* Non-destructive Board-to-Website Converter */}
+      {websiteOpen && (
+        <BoardWebsiteBuilder
+          open={websiteOpen}
+          boardId={boardId}
+          boardTitle={board?.title}
+          onClose={() => setWebsiteOpen(false)}
           onNotify={(msg, isErr) => (isErr ? notification.error(msg) : notification.success(msg))}
         />
       )}

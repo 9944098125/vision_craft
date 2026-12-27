@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import {
   Compass,
   Globe,
+  LayoutTemplate,
   Lock,
   MessageSquareText,
   Palette,
@@ -47,6 +48,7 @@ import { PAGE_TRANSITION } from '@/constants/motion';
 import { ShareBoardModal } from '@/features/sharing/ShareBoardModal';
 import { SocialMediaResizer } from '@/features/resizer/SocialMediaResizer';
 import { CaptionGenerator } from '@/features/captions/CaptionGenerator';
+import { BoardWebsiteBuilder } from '@/features/website/BoardWebsiteBuilder';
 import { getEditorDocumentRequest } from '@/services/editorService';
 import { fetchAiStatus } from '@/store/slices/aiSlice';
 
@@ -86,6 +88,7 @@ export function BoardDetailPage() {
   const [resizerDoc, setResizerDoc] = useState(null);
   const [loadingResizerDoc, setLoadingResizerDoc] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
+  const [websiteOpen, setWebsiteOpen] = useState(false);
 
   const defaultTargetYear =
     currentBoard?.targetYear || user?.preferences?.defaultTargetYear || 2027;
@@ -340,6 +343,14 @@ export function BoardDetailPage() {
           <Button
             variant="secondary"
             size="sm"
+            leftIcon={<LayoutTemplate className="h-3.5 w-3.5" />}
+            onClick={() => setWebsiteOpen(true)}
+          >
+            Convert to Website
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             leftIcon={<MessageSquareText className="h-3.5 w-3.5" />}
             onClick={() => {
               dispatch(fetchAiStatus());
@@ -566,6 +577,16 @@ export function BoardDetailPage() {
           boardId={boardId}
           boardTitle={currentBoard.title}
           onClose={() => setCaptionOpen(false)}
+          onNotify={(msg, isErr) => (isErr ? notification.error(msg) : notification.success(msg))}
+        />
+      )}
+
+      {websiteOpen && (
+        <BoardWebsiteBuilder
+          open={websiteOpen}
+          boardId={boardId}
+          boardTitle={currentBoard.title}
+          onClose={() => setWebsiteOpen(false)}
           onNotify={(msg, isErr) => (isErr ? notification.error(msg) : notification.success(msg))}
         />
       )}

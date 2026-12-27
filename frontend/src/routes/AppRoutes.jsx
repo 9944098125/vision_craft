@@ -25,6 +25,7 @@ const MediaLibraryPage = lazy(() => import('@/pages/MediaLibraryPage'));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
 const EditorShellPage = lazy(() => import('@/pages/EditorShellPage'));
 const PublicSharePage = lazy(() => import('@/pages/PublicSharePage'));
+const WebsitePublicPage = lazy(() => import('@/pages/WebsitePublicPage'));
 
 function RouteLoader() {
   return (
@@ -44,6 +45,7 @@ export function AppRoutes() {
       <Suspense fallback={<RouteLoader />}>
         <Routes>
           <Route path="/share/:token" element={<PublicSharePage />} />
+          <Route path="/site/:slug" element={<WebsitePublicPage />} />
           {/* Public marketing layout */}
           <Route element={<MainLayout />}>
             <Route index element={<HomePage />} />

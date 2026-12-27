@@ -75,6 +75,9 @@ export const API_ENDPOINTS = Object.freeze({
     SHARE_BY_ID: (boardId, shareId) => `/boards/${boardId}/shares/${shareId}`,
     SHARE_REGENERATE: (boardId, shareId) => `/boards/${boardId}/shares/${shareId}/regenerate`,
     PRIVACY: (boardId) => `/boards/${boardId}/privacy`,
+    WEBSITE: (boardId) => `/boards/${boardId}/website`,
+    WEBSITE_PUBLISH: (boardId) => `/boards/${boardId}/website/publish`,
+    WEBSITE_UNPUBLISH: (boardId) => `/boards/${boardId}/website/unpublish`,
     DUPLICATE: (boardId) => `/boards/${boardId}/duplicate`,
     ARCHIVE: (boardId) => `/boards/${boardId}/archive`,
     RESTORE: (boardId) => `/boards/${boardId}/restore`,
@@ -94,6 +97,9 @@ export const API_ENDPOINTS = Object.freeze({
   PUBLIC_SHARES: Object.freeze({
     BY_TOKEN: (token) => `/public/shares/${encodeURIComponent(token)}`,
     VERIFY_PASSWORD: (token) => `/public/shares/${encodeURIComponent(token)}/verify-password`,
+  }),
+  PUBLIC_WEBSITES: Object.freeze({
+    BY_SLUG: (slug) => `/public/websites/${encodeURIComponent(slug)}`,
   }),
 });
 

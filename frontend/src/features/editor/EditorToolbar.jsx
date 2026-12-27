@@ -6,6 +6,7 @@ import {
   EyeOff,
   Grid2x2,
   Keyboard,
+  LayoutTemplate,
   Magnet,
   Maximize2,
   MessageSquareText,
@@ -49,6 +50,7 @@ export function EditorToolbar({
   onOpenExport,
   onOpenResizer,
   onOpenCaptions,
+  onOpenWebsite,
   onOpenShortcuts,
   onToggleLeftDrawer,
   onToggleRightDrawer,
@@ -78,6 +80,12 @@ export function EditorToolbar({
       label: 'Generate Caption',
       icon: <MessageSquareText className="h-4 w-4" />,
       onClick: onOpenCaptions,
+    },
+    {
+      id: 'convert-website',
+      label: 'Convert to Website',
+      icon: <LayoutTemplate className="h-4 w-4" />,
+      onClick: onOpenWebsite,
     },
     { divider: true },
     {

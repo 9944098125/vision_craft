@@ -3,6 +3,7 @@ export { VisionBoard } from './VisionBoard.js';
 export { VisionTheme } from './VisionTheme.js';
 export { MediaAsset } from './MediaAsset.js';
 export { BoardShare } from './BoardShare.js';
+export { BoardWebsite } from './BoardWebsite.js';
 export { BoardRevision } from './BoardRevision.js';
 export { Template } from './Template.js';
 export { AIUsage } from './AIUsage.js';
