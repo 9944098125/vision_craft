@@ -2,7 +2,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
-import { Compass, Globe, Lock, Palette, Pencil, Plus, Scaling, Share2, Target } from 'lucide-react';
+import {
+  Compass,
+  Globe,
+  Lock,
+  MessageSquareText,
+  Palette,
+  Pencil,
+  Plus,
+  Scaling,
+  Share2,
+  Target,
+} from 'lucide-react';
 import {
   Badge,
   BoardCardSkeleton,
@@ -35,6 +46,7 @@ import { formatRelativeTime } from '@/utils/formatters';
 import { PAGE_TRANSITION } from '@/constants/motion';
 import { ShareBoardModal } from '@/features/sharing/ShareBoardModal';
 import { SocialMediaResizer } from '@/features/resizer/SocialMediaResizer';
+import { CaptionGenerator } from '@/features/captions/CaptionGenerator';
 import { getEditorDocumentRequest } from '@/services/editorService';
 import { fetchAiStatus } from '@/store/slices/aiSlice';
 
@@ -73,6 +85,7 @@ export function BoardDetailPage() {
   const [resizerOpen, setResizerOpen] = useState(false);
   const [resizerDoc, setResizerDoc] = useState(null);
   const [loadingResizerDoc, setLoadingResizerDoc] = useState(false);
+  const [captionOpen, setCaptionOpen] = useState(false);
 
   const defaultTargetYear =
     currentBoard?.targetYear || user?.preferences?.defaultTargetYear || 2027;
@@ -327,6 +340,17 @@ export function BoardDetailPage() {
           <Button
             variant="secondary"
             size="sm"
+            leftIcon={<MessageSquareText className="h-3.5 w-3.5" />}
+            onClick={() => {
+              dispatch(fetchAiStatus());
+              setCaptionOpen(true);
+            }}
+          >
+            Generate Caption
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             loading={loadingResizerDoc}
             leftIcon={<Scaling className="h-3.5 w-3.5" />}
             onClick={handleOpenResizer}
@@ -533,6 +557,16 @@ export function BoardDetailPage() {
               'New board created'
             );
           }}
+        />
+      )}
+
+      {captionOpen && (
+        <CaptionGenerator
+          open={captionOpen}
+          boardId={boardId}
+          boardTitle={currentBoard.title}
+          onClose={() => setCaptionOpen(false)}
+          onNotify={(msg, isErr) => (isErr ? notification.error(msg) : notification.success(msg))}
         />
       )}
 

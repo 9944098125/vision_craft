@@ -786,3 +786,35 @@ Users can adapt any existing vision board into platform-specific social media fo
 ### Manual Browser Verification Checklist (Pending)
 
 Verify at `1440×900`, `1280×800`, `768×1024`, `390×844`, and `375×812` with browser-reported viewport dimensions: open `"Resize for Social Media"` from both `/boards/:boardId` and `/boards/:boardId/editor`, switch across platform presets and custom dimensions, toggle safe-area guide, request/apply/revert AI tips, export PNG/JPG, save as new board, and confirm the original board remains unchanged.
+
+## AI Social Caption Generator (Prompt 18)
+
+Users can generate personalized social media captions directly from an existing vision board's title, description, themes/goals, visible text elements, and optional extra context — without modifying the board or automatically publishing anywhere. Launch it via **"Generate Caption"** on `/boards/:boardId` or from the editor toolbar (`EditorToolbar` button / `More` menu).
+
+### Supported Platforms, Tones & Options
+
+| Platform  | Limit (chars) | Hashtags | Notes                                                      |
+| --------- | ------------- | -------- | ---------------------------------------------------------- |
+| Instagram | `2,200`       | Max `5`  | Natural hook within first ~125 chars, clean line breaks    |
+| LinkedIn  | `3,000`       | Max `5`  | Authentic professional reflection (~140 chars before fold) |
+| Facebook  | `63,206`      | Max `5`  | Conversational tone, readable paragraphs                   |
+| X         | `280`         | Max `3`  | Weighted count (URLs=23, emojis/CJK=2); warns without cut  |
+| Pinterest | `800`         | `0`      | Keyword-rich Pin description (API v5), no hashtag clutter  |
+| General   | `2,200`       | Max `5`  | Versatile copy with no forced platform formatting          |
+
+- **Tones (10):** Inspirational, Motivational, Professional, Personal, Emotional, Minimalist, Confident, Reflective, Creative, Casual.
+- **Lengths (3):** Short, Medium, Long.
+- **Optional Controls:** Include emojis, include hashtags (disabled on Pinterest), include call to action, include engagement question, first-person voice, plus optional extra context (`≤ 600` chars).
+
+### Backend API & AI Behavior
+
+- **Endpoint:** `POST /api/v1/ai/captions` (reuses `requireAuth`, `aiRateLimiter`, Zod validation, `runAiGeneration`, and the existing OpenRouter adapter).
+- **Goal-status honesty:** Sends explicit statuses (`planned_draft`, `in_progress`, `completed`) so AI never claims planned or active goals have already been achieved.
+- **Empty board guard:** Returns `422 INSUFFICIENT_BOARD_CONTENT` without calling the provider when a board lacks description, goals, text elements, and user context.
+- **Output validation & no silent truncation:** Generates 3 distinct variations (or 1 on single-card regeneration), deduplicates/caps hashtags server-side, recomputes character counts accurately (including X weighted counts), and flags over-limit X captions with a `"Regenerate shorter"` button instead of silently truncating.
+- **Privacy & control:** Only compact board text is sent to OpenRouter as untrusted JSON data (no credentials or unrelated account data); clipboard copy and `.txt` export are explicit; original boards are never mutated.
+- **Disabled / unavailable AI:** Shows an honest unavailable state with retry controls and never fabricates AI captions.
+
+### Manual Browser Verification Checklist (Pending)
+
+Verify at `1440×900`, `1280×800`, `768×1024`, `390×844`, and `375×812` with browser-reported viewport dimensions: open `"Generate Caption"` from both `/boards/:boardId` and `/boards/:boardId/editor`, switch all 6 platforms, 10 tones, 3 lengths, and 5 checkboxes, generate 3 captions, inline-edit, copy plain and with hashtags, regenerate single and all captions, confirm X limit warning, check disabled/insufficient-content states, and verify original board remains unchanged.

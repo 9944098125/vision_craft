@@ -9,6 +9,10 @@ import {
   SUPPORTED_TYPOGRAPHY_PAIRINGS,
 } from '../constants/designOptions.js';
 import { HTTP_STATUS } from '../constants/httpStatus.js';
+import {
+  countCaptionCharacters,
+  SOCIAL_CAPTION_PLATFORM_CONFIG,
+} from '../constants/socialCaptions.js';
 import { SYSTEM_TEMPLATES } from '../constants/systemTemplates.js';
 import { createTextAiProvider, getAiProviderStatus } from '../integrations/ai/aiProvider.js';
 import { getImageProviderStatus } from '../integrations/ai/imageProvider.js';
@@ -36,6 +40,7 @@ import {
   imagePromptOutputSchema,
   resizeRecommendationsOutputSchema,
   sceneSuggestionsOutputSchema,
+  socialCaptionsOutputSchema,
   templateRecommendationsOutputSchema,
   textAssistOutputSchema,
   themeSuggestionsOutputSchema,
@@ -55,6 +60,7 @@ import {
   buildImagePromptBuilder,
   buildResizeRecommendationsPrompt,
   buildSceneSuggestionsPrompt,
+  buildSocialCaptionsPrompt,
   buildTemplateRecommendationPrompt,
   buildTextAssistPrompt,
   buildThemeSuggestionsPrompt,
@@ -295,6 +301,7 @@ export function getPublicAiStatus() {
       boardOrganization: available,
       boardReview: available,
       resizeRecommendations: available,
+      socialCaptions: available,
       chatAssistant: available,
       imageGeneration: Boolean(imageStatus.enabled && imageStatus.configured),
     },
@@ -903,6 +910,171 @@ export async function recommendResizeLayoutWithAi(userId, input, signal) {
         textResizeSuggestions,
         repositionSuggestions,
         safeAreaNotes: data.safeAreaNotes,
+      };
+    },
+    signal,
+  });
+}
+
+export async function generateSocialCaptionsWithAi(userId, input, signal) {
+  const board = await VisionBoard.findOne({
+    _id: input.boardId,
+    owner: userId,
+    status: { $ne: 'deleted' },
+  })
+    .select('title description targetYear elements')
+    .lean();
+
+  if (!board) {
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, 'Vision board not found.', [], 'BOARD_NOT_FOUND');
+  }
+
+  const themes = await VisionTheme.find({
+    board: board._id,
+    owner: userId,
+    status: { $ne: 'archived' },
+  })
+    .select('name category customCategoryName goal description sceneDescription caption status')
+    .sort({ position: 1 })
+    .limit(20)
+    .lean();
+
+  const textElements = (board.elements || [])
+    .filter((el) => el.type === 'text' && !el.hidden)
+    .map((el) =>
+      String(el.content?.text || '')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 180)
+    )
+    .filter((t) => t.length >= 2)
+    .slice(0, 20);
+
+  const goals = themes.map((t) => ({
+    name: String(t.name || '').slice(0, 100),
+    category: t.category === 'Custom' && t.customCategoryName ? t.customCategoryName : t.category,
+    goal: String(t.goal || '').slice(0, 200),
+    scene: String(t.sceneDescription || '').slice(0, 180),
+    caption: String(t.caption || '').slice(0, 140),
+    // Explicit status label so the model never assumes planned goals are completed
+    status:
+      t.status === 'completed'
+        ? 'completed'
+        : t.status === 'active'
+          ? 'in_progress'
+          : 'planned_draft',
+  }));
+
+  const hasMeaningfulContent =
+    Boolean(String(board.description || '').trim()) ||
+    goals.length > 0 ||
+    textElements.length > 0 ||
+    Boolean(String(input.context || '').trim());
+
+  if (!hasMeaningfulContent) {
+    throw new ApiError(
+      HTTP_STATUS.UNPROCESSABLE_ENTITY,
+      'This board needs more content before generating captions. Add a goal, text element, description, or extra context.',
+      [{ field: 'context', message: 'Add goals or caption context for personalized results.' }],
+      'INSUFFICIENT_BOARD_CONTENT'
+    );
+  }
+
+  const platformConfig =
+    SOCIAL_CAPTION_PLATFORM_CONFIG[input.platform] || SOCIAL_CAPTION_PLATFORM_CONFIG.general;
+
+  const boardContext = {
+    title: String(board.title || 'Vision Board').slice(0, 120),
+    description: String(board.description || '').slice(0, 400),
+    targetYear: board.targetYear || 2027,
+    goals,
+    textElements,
+  };
+
+  return runAiGeneration({
+    userId,
+    operation: 'social_captions',
+    prompt: buildSocialCaptionsPrompt(input, boardContext, platformConfig),
+    outputSchema: socialCaptionsOutputSchema,
+    boardId: input.boardId,
+    cachePayload: input.regenerate
+      ? null
+      : {
+          boardId: input.boardId,
+          platform: input.platform,
+          tone: input.tone,
+          length: input.length,
+          options: input.options,
+          count: input.count,
+          context: input.context || '',
+          goalsCount: goals.length,
+          textCount: textElements.length,
+        },
+    transformResult(data) {
+      const wantHashtags = Boolean(
+        input.options?.includeHashtags && platformConfig.maxHashtags > 0
+      );
+      const wantCta = Boolean(input.options?.includeCta);
+
+      const captions = data.captions.slice(0, input.count || 3).map((item) => {
+        const cleanText = String(item.text || '').trim();
+        const rawTags = wantHashtags ? item.hashtags || [] : [];
+        const uniqueTags = [];
+        const seen = new Set();
+        for (const tag of rawTags) {
+          const normalized = `#${String(tag)
+            .trim()
+            .replace(/^#+/, '')
+            .replace(/\s+/g, '')
+            .slice(0, 40)}`;
+          if (normalized.length > 1 && !seen.has(normalized.toLowerCase())) {
+            seen.add(normalized.toLowerCase());
+            uniqueTags.push(normalized);
+          }
+          if (uniqueTags.length >= platformConfig.maxHashtags) break;
+        }
+
+        const cta = wantCta ? String(item.callToAction || '').trim() : '';
+        const characterCount = countCaptionCharacters(cleanText, platformConfig.id);
+        const combinedWithTags =
+          uniqueTags.length > 0 ? `${cleanText}\n\n${uniqueTags.join(' ')}` : cleanText;
+        const characterCountWithHashtags = countCaptionCharacters(
+          combinedWithTags,
+          platformConfig.id
+        );
+        const exceedsLimit = characterCount > platformConfig.maxChars;
+        const exceedsLimitWithHashtags = characterCountWithHashtags > platformConfig.maxChars;
+
+        let limitWarning = '';
+        if (exceedsLimit) {
+          limitWarning = `Exceeds ${platformConfig.label}'s ${platformConfig.maxChars}-character limit (${characterCount} chars). Edit or regenerate shorter — nothing was truncated.`;
+        } else if (exceedsLimitWithHashtags) {
+          limitWarning = `Fits without hashtags (${characterCount}), but exceeds ${platformConfig.maxChars} chars with hashtags (${characterCountWithHashtags}).`;
+        }
+
+        return {
+          text: cleanText,
+          hashtags: uniqueTags,
+          callToAction: cta,
+          tone: input.tone,
+          characterCount,
+          characterCountWithHashtags,
+          maxChars: platformConfig.maxChars,
+          exceedsLimit,
+          exceedsLimitWithHashtags,
+          limitWarning,
+          suitabilityNote: String(item.suitabilityNote || '').trim(),
+        };
+      });
+
+      return {
+        platform: platformConfig.id,
+        platformLabel: platformConfig.label,
+        maxChars: platformConfig.maxChars,
+        maxHashtags: platformConfig.maxHashtags,
+        strictLimit: platformConfig.strictLimit,
+        captions,
       };
     },
     signal,

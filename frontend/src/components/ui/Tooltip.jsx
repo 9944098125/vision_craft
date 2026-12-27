@@ -32,7 +32,7 @@ export function Tooltip({ content, placement = 'top', className, children }) {
             exit={{ opacity: 0, scale: 0.96 }}
             transition={{ duration: 0.12 }}
             className={cn(
-              'pointer-events-none absolute z-50 rounded-[var(--radius-sm)] bg-[var(--color-ink)] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white shadow-[var(--shadow-sm)]',
+              'pointer-events-none absolute z-50 rounded-[var(--radius-sm)] bg-[var(--color-ink)] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-[var(--color-canvas)] shadow-[var(--shadow-sm)]',
               PLACEMENT_CLASSES[placement] || PLACEMENT_CLASSES.top
             )}
           >

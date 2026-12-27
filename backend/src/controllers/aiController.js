@@ -20,6 +20,7 @@ import {
   recommendTemplatesWithAi,
   refineGoalWithAi,
   reviewBoardWithAi,
+  generateSocialCaptionsWithAi,
   suggestScenesWithAi,
   suggestThemesWithAi,
 } from '../services/aiService.js';
@@ -256,6 +257,19 @@ export const recommendResizeLayout = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     statusCode: HTTP_STATUS.OK,
     message: 'Resize layout recommendations ready',
+    data,
+  });
+});
+
+export const socialCaptions = asyncHandler(async (req, res) => {
+  const data = await generateSocialCaptionsWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Social captions ready',
     data,
   });
 });

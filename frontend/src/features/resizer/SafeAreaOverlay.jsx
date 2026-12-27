@@ -25,7 +25,7 @@ export function SafeAreaOverlay({ width, height, safeArea }) {
           height: `${heightPct}%`,
         }}
       >
-        <span className="absolute top-1 left-1 rounded bg-[var(--color-ink)]/80 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white uppercase">
+        <span className="absolute top-1 left-1 rounded bg-[var(--color-ink)]/85 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[var(--color-canvas)] uppercase">
           Approx. safe area
         </span>
       </div>

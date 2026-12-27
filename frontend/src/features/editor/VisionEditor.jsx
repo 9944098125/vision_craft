@@ -44,6 +44,7 @@ import { fetchAiStatus } from '@/store/slices/aiSlice';
 import { AIAssistModal } from '@/features/ai/AIAssistModal';
 import { ExportModal } from '@/features/export/ExportModal';
 import { SocialMediaResizer } from '@/features/resizer/SocialMediaResizer';
+import { CaptionGenerator } from '@/features/captions/CaptionGenerator';
 import { getEditorDocumentRequest } from '@/services/editorService';
 import { useNotification } from '@/hooks/useNotification';
 import { computeDocumentSignature, createAutosaveCoordinator } from './autosaveCoordinator';
@@ -147,6 +148,7 @@ export function VisionEditor({ boardId }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [resizerOpen, setResizerOpen] = useState(false);
+  const [captionOpen, setCaptionOpen] = useState(false);
   const [conflictModalOpen, setConflictModalOpen] = useState(false);
   const [pendingRecoveryDraft, setPendingRecoveryDraft] = useState(null);
   const [pendingTemplate, setPendingTemplate] = useState(null);
@@ -886,6 +888,7 @@ export function VisionEditor({ boardId }) {
         onOpenHistory={handleOpenHistory}
         onOpenExport={() => setExportOpen(true)}
         onOpenResizer={() => setResizerOpen(true)}
+        onOpenCaptions={() => setCaptionOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onToggleLeftDrawer={() => setLeftDrawerOpen(true)}
         onToggleRightDrawer={() => setRightDrawerOpen(true)}
@@ -1191,6 +1194,16 @@ export function VisionEditor({ boardId }) {
               'New board created'
             );
           }}
+        />
+      )}
+      {/* Non-destructive AI Social Caption Generator */}
+      {captionOpen && (
+        <CaptionGenerator
+          open={captionOpen}
+          boardId={boardId}
+          boardTitle={board?.title}
+          onClose={() => setCaptionOpen(false)}
+          onNotify={(msg, isErr) => (isErr ? notification.error(msg) : notification.success(msg))}
         />
       )}
     </div>

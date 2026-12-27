@@ -10,6 +10,11 @@ import {
   THEME_PRIORITIES,
 } from '../constants/domain.js';
 import {
+  SOCIAL_CAPTION_LENGTHS,
+  SOCIAL_CAPTION_PLATFORM_IDS,
+  SOCIAL_CAPTION_TONES,
+} from '../constants/socialCaptions.js';
+import {
   SUPPORTED_LAYOUT_IDS,
   SUPPORTED_PALETTE_IDS,
   SUPPORTED_TYPOGRAPHY_IDS,
@@ -230,6 +235,34 @@ export const resizeRecommendationsBodySchema = z
     targetHeight: z.coerce.number().int().min(100).max(4096),
     fitMode: z.enum(['fit', 'fill']).default('fit'),
     safeAreaNote: safeText(280).optional(),
+  })
+  .strict();
+
+export const socialCaptionsBodySchema = z
+  .object({
+    boardId: objectIdSchema,
+    platform: z.enum(SOCIAL_CAPTION_PLATFORM_IDS),
+    tone: z.enum(SOCIAL_CAPTION_TONES),
+    length: z.enum(SOCIAL_CAPTION_LENGTHS).default('medium'),
+    context: safeText(600).optional(),
+    options: z
+      .object({
+        includeEmojis: z.boolean().default(false),
+        includeHashtags: z.boolean().default(true),
+        includeCta: z.boolean().default(false),
+        includeQuestion: z.boolean().default(false),
+        firstPerson: z.boolean().default(true),
+      })
+      .default({
+        includeEmojis: false,
+        includeHashtags: true,
+        includeCta: false,
+        includeQuestion: false,
+        firstPerson: true,
+      }),
+    count: z.coerce.number().int().min(1).max(3).default(3),
+    regenerate: z.boolean().optional().default(false),
+    avoidTexts: z.array(safeText(500)).max(3).optional().default([]),
   })
   .strict();
 
@@ -493,4 +526,20 @@ export const chatOutputSchema = z.object({
   reply: z.string().trim().min(1).max(1200),
   suggestions: z.array(z.string().trim().min(1).max(240)).max(4).default([]),
   insertableText: z.string().trim().max(300).optional().default(''),
+});
+
+export const socialCaptionsOutputSchema = z.object({
+  captions: z
+    .array(
+      z.object({
+        text: z.string().trim().min(1).max(4000),
+        hashtags: z.array(z.string().trim().min(1).max(60)).max(8).default([]),
+        callToAction: z.string().trim().max(240).optional().default(''),
+        tone: z.string().trim().min(1).max(40).default('Inspirational'),
+        characterCount: z.coerce.number().int().min(0).max(10000).optional().default(0),
+        suitabilityNote: z.string().trim().max(240).default(''),
+      })
+    )
+    .min(1)
+    .max(3),
 });

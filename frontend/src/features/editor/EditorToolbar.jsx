@@ -8,6 +8,7 @@ import {
   Keyboard,
   Magnet,
   Maximize2,
+  MessageSquareText,
   MoreHorizontal,
   PanelLeft,
   Redo2,
@@ -47,6 +48,7 @@ export function EditorToolbar({
   onOpenHistory,
   onOpenExport,
   onOpenResizer,
+  onOpenCaptions,
   onOpenShortcuts,
   onToggleLeftDrawer,
   onToggleRightDrawer,
@@ -70,6 +72,12 @@ export function EditorToolbar({
       label: 'Resize for Social Media',
       icon: <Scaling className="h-4 w-4" />,
       onClick: onOpenResizer,
+    },
+    {
+      id: 'generate-caption',
+      label: 'Generate Caption',
+      icon: <MessageSquareText className="h-4 w-4" />,
+      onClick: onOpenCaptions,
     },
     { divider: true },
     {
@@ -219,6 +227,19 @@ export function EditorToolbar({
               onClick={onOpenHistory}
             >
               <Clock className="h-4 w-4" aria-hidden="true" />
+            </IconButton>
+          </Tooltip>
+        )}
+
+        {!previewMode && (
+          <Tooltip content="Generate Caption" placement="bottom">
+            <IconButton
+              label="Generate Caption"
+              size="sm"
+              className="hidden md:inline-flex"
+              onClick={onOpenCaptions}
+            >
+              <MessageSquareText className="h-4 w-4" aria-hidden="true" />
             </IconButton>
           </Tooltip>
         )}

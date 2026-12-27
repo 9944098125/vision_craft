@@ -996,4 +996,309 @@ describe('AI Integration, Provider Abstraction, Limits & Security (Prompt 11)', 
       });
     assert.equal(badScale.status, 502);
   });
+
+  it('supports POST /api/v1/ai/captions with auth, isolation, validation, platform rules, and goal honesty (Prompt 18)', async () => {
+    // Empty board (no description, goals, or text elements)
+    const emptyBoardRes = await request(app)
+      .post('/api/v1/boards')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ title: 'Blank Board', targetYear: 2027 });
+    assert.equal(emptyBoardRes.status, 201);
+    const emptyBoardId = emptyBoardRes.body.data.board._id;
+
+    // Rich board with goals of different statuses + text element
+    const richBoardRes = await request(app)
+      .post('/api/v1/boards')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        title: '2027 Focus Board',
+        description: 'Building consistent habits in craft and health.',
+        targetYear: 2027,
+        elements: [
+          {
+            id: 'el-txt-cap-1',
+            type: 'text',
+            x: 60,
+            y: 60,
+            width: 400,
+            height: 100,
+            rotation: 0,
+            zIndex: 0,
+            opacity: 1,
+            content: { text: 'Consistency over intensity' },
+            styles: { fontSize: 32 },
+          },
+        ],
+      });
+    assert.equal(richBoardRes.status, 201);
+    const richBoardId = richBoardRes.body.data.board._id;
+
+    await request(app)
+      .post(`/api/v1/boards/${richBoardId}/themes`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        name: 'Half Marathon',
+        category: 'Health/Fitness',
+        goal: 'Run my first half marathon',
+        status: 'active',
+      });
+    await request(app)
+      .post(`/api/v1/boards/${richBoardId}/themes`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        name: '5K Baseline',
+        category: 'Health/Fitness',
+        goal: 'Complete a local 5K run',
+        status: 'completed',
+      });
+
+    // 1. Auth required (401)
+    const unauth = await request(app).post('/api/v1/ai/captions').send({
+      boardId: richBoardId,
+      platform: 'instagram',
+      tone: 'Inspirational',
+      length: 'medium',
+    });
+    assert.equal(unauth.status, 401);
+
+    // 2. Disabled AI returns 503
+    setAiProviderForTests({ enabled: false, configured: false });
+    const disabledRes = await request(app)
+      .post('/api/v1/ai/captions')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        boardId: richBoardId,
+        platform: 'instagram',
+        tone: 'Inspirational',
+        length: 'medium',
+      });
+    assert.equal(disabledRes.status, 503);
+
+    // 3. Invalid boardId, platform, tone, length rejected (422)
+    setAiProviderForTests(
+      makeMockProvider(async () => ({ provider: 'openrouter', model: 'mock', data: {} }))
+    );
+    for (const badBody of [
+      { boardId: 'not-an-id', platform: 'instagram', tone: 'Inspirational', length: 'short' },
+      { boardId: richBoardId, platform: 'tiktok', tone: 'Inspirational', length: 'short' },
+      { boardId: richBoardId, platform: 'instagram', tone: 'Sarcastic', length: 'short' },
+      { boardId: richBoardId, platform: 'instagram', tone: 'Personal', length: 'epic' },
+    ]) {
+      const r = await request(app)
+        .post('/api/v1/ai/captions')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send(badBody);
+      assert.equal(r.status, 422);
+    }
+
+    // 4. Cross-user board isolation (404)
+    const crossUser = await request(app)
+      .post('/api/v1/ai/captions')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({
+        boardId: richBoardId,
+        platform: 'linkedin',
+        tone: 'Professional',
+        length: 'medium',
+      });
+    assert.equal(crossUser.status, 404);
+
+    // 5. Empty board returns 422 INSUFFICIENT_BOARD_CONTENT without calling provider
+    let calledOnEmpty = false;
+    setAiProviderForTests(
+      makeMockProvider(async () => {
+        calledOnEmpty = true;
+        return { provider: 'openrouter', model: 'mock', data: { captions: [] } };
+      })
+    );
+    const emptyRes = await request(app)
+      .post('/api/v1/ai/captions')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        boardId: emptyBoardId,
+        platform: 'general',
+        tone: 'Minimalist',
+        length: 'short',
+      });
+    assert.equal(emptyRes.status, 422);
+    assert.equal(emptyRes.body.code, 'INSUFFICIENT_BOARD_CONTENT');
+    assert.equal(calledOnEmpty, false);
+
+    // 6. Valid Instagram response: 3 distinct captions, tag normalization & max-5 cap, goal-status passed clearly
+    let capturedPayload = null;
+    setAiProviderForTests(
+      makeMockProvider(async ({ userPayload }) => {
+        capturedPayload = userPayload;
+        return {
+          provider: 'openrouter',
+          model: 'mock/captions',
+          usage: { inputTokens: 120, outputTokens: 200, totalTokens: 320 },
+          data: {
+            captions: [
+              {
+                text: 'Building momentum quietly for 2027 — finished my 5K baseline and training steadily for the half marathon.',
+                hashtags: [
+                  'Vision2027',
+                  '#vision2027',
+                  'Running',
+                  'Habits',
+                  'Consistency',
+                  'Craft',
+                  'ExtraTag',
+                ],
+                callToAction: 'What small habit are you building this season?',
+                tone: 'Inspirational',
+                characterCount: 10,
+                suitabilityNote: 'Strong hook fits before the Instagram fold.',
+              },
+              {
+                text: 'Consistency over intensity is the theme guiding my next chapter.',
+                hashtags: ['#Focus', '#Growth'],
+                callToAction: '',
+                tone: 'Inspirational',
+                characterCount: 64,
+                suitabilityNote: 'Clean spacing works well for carousels.',
+              },
+              {
+                text: 'Here is what is on my board right now: steady craft, patient training, and grounded progress.',
+                hashtags: ['#ProcessOverPerfection'],
+                callToAction: 'Save this for your own check-in.',
+                tone: 'Inspirational',
+                characterCount: 92,
+                suitabilityNote: 'Authentic tone suited to feed posts.',
+              },
+            ],
+          },
+        };
+      })
+    );
+
+    const igRes = await request(app)
+      .post('/api/v1/ai/captions')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        boardId: richBoardId,
+        platform: 'instagram',
+        tone: 'Inspirational',
+        length: 'medium',
+        options: {
+          includeEmojis: false,
+          includeHashtags: true,
+          includeCta: true,
+          includeQuestion: true,
+          firstPerson: true,
+        },
+      });
+    assert.equal(igRes.status, 200);
+    assert.equal(igRes.body.data.result.captions.length, 3);
+    // Goal status honesty preserved in prompt payload
+    assert.ok(capturedPayload.themesAndGoals.some((g) => g.status === 'in_progress'));
+    assert.ok(capturedPayload.themesAndGoals.some((g) => g.status === 'completed'));
+    // Deduplicated & capped at Instagram's 5-tag limit
+    assert.equal(igRes.body.data.result.captions[0].hashtags.length, 5);
+    assert.equal(igRes.body.data.result.captions[0].hashtags[0], '#Vision2027');
+    assert.ok(igRes.body.data.result.captions[0].characterCount > 50);
+
+    // 7. Pinterest suppresses hashtags (maxHashtags === 0)
+    const pinRes = await request(app)
+      .post('/api/v1/ai/captions')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        boardId: richBoardId,
+        platform: 'pinterest',
+        tone: 'Creative',
+        length: 'medium',
+        options: { includeHashtags: true, includeCta: false },
+      });
+    assert.equal(pinRes.status, 200);
+    assert.deepEqual(pinRes.body.data.result.captions[0].hashtags, []);
+    assert.equal(pinRes.body.data.result.captions[0].callToAction, '');
+
+    // 8. X > 280 chars flags exceedsLimit WITHOUT silent truncation
+    const longXText = 'Focusing on steady growth across every goal on my 2027 vision board. '
+      .repeat(6)
+      .trim();
+    clearAiCacheForTests();
+    setAiProviderForTests(
+      makeMockProvider(async () => ({
+        provider: 'openrouter',
+        model: 'mock/x',
+        usage: { inputTokens: 80, outputTokens: 100, totalTokens: 180 },
+        data: {
+          captions: [
+            {
+              text: longXText,
+              hashtags: ['#2027'],
+              callToAction: '',
+              tone: 'Minimalist',
+              characterCount: 100,
+              suitabilityNote: 'Too long for standard X.',
+            },
+          ],
+        },
+      }))
+    );
+    const xRes = await request(app)
+      .post('/api/v1/ai/captions')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        boardId: richBoardId,
+        platform: 'x',
+        tone: 'Minimalist',
+        length: 'short',
+        count: 1,
+        regenerate: true,
+      });
+    assert.equal(xRes.status, 200);
+    assert.equal(xRes.body.data.result.captions[0].text, longXText);
+    assert.equal(xRes.body.data.result.captions[0].exceedsLimit, true);
+    assert.match(xRes.body.data.result.captions[0].limitWarning, /280/);
+
+    // 9. Malformed provider output -> 502; timeout -> 504
+    setAiProviderForTests(
+      makeMockProvider(async () => ({
+        provider: 'openrouter',
+        model: 'mock/bad',
+        data: { captions: [] },
+      }))
+    );
+    const badOut = await request(app)
+      .post('/api/v1/ai/captions')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        boardId: richBoardId,
+        platform: 'linkedin',
+        tone: 'Professional',
+        length: 'medium',
+        regenerate: true,
+      });
+    assert.equal(badOut.status, 502);
+
+    setAiProviderForTests(
+      makeMockProvider(async () => {
+        throw new ApiError(504, 'AI request timed out. Please try again.', [], 'AI_TIMEOUT');
+      })
+    );
+    const timedOut = await request(app)
+      .post('/api/v1/ai/captions')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        boardId: richBoardId,
+        platform: 'linkedin',
+        tone: 'Professional',
+        length: 'medium',
+        regenerate: true,
+      });
+    assert.equal(timedOut.status, 504);
+
+    // 10. Original board description and elements remain untouched
+    const boardCheck = await request(app)
+      .get(`/api/v1/boards/${richBoardId}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    assert.equal(
+      boardCheck.body.data.board.description,
+      'Building consistent habits in craft and health.'
+    );
+    assert.equal(boardCheck.body.data.board.elements.length, 1);
+  });
 });

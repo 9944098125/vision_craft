@@ -19,6 +19,7 @@ import {
   removeSavedPrompt,
   reviewBoard,
   savePrompt,
+  socialCaptions,
   suggestScenes,
   suggestThemes,
   textAssist,
@@ -42,6 +43,7 @@ import {
   resizeRecommendationsBodySchema,
   savedPromptParamsSchema,
   savePromptBodySchema,
+  socialCaptionsBodySchema,
   suggestScenesBodySchema,
   suggestThemesBodySchema,
   textAssistBodySchema,
@@ -159,6 +161,12 @@ export function createAiRouter({ enableAiRateLimit = true } = {}) {
     aiRateLimiter,
     validate({ body: resizeRecommendationsBodySchema }),
     recommendResizeLayout
+  );
+  router.post(
+    '/captions',
+    aiRateLimiter,
+    validate({ body: socialCaptionsBodySchema }),
+    socialCaptions
   );
   router.post('/chat', aiRateLimiter, validate({ body: chatBodySchema }), chat);
 
