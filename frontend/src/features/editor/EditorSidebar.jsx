@@ -114,7 +114,6 @@ export function EditorSidebar({
             <button
               key={tab.id}
               type="button"
-              data-onboarding-target={tab.id === 'ai' ? 'editor-ai-studio' : undefined}
               onClick={() => {
                 onSelectPanel(tab.id);
                 if (collapsed && !inDrawer) onToggleCollapse?.();

@@ -1,47 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
-import { configureStore } from '@reduxjs/toolkit';
-import { Provider } from 'react-redux';
 import { fireEvent, render, screen } from '@testing-library/react';
 import authReducer, {
   initializeAuth,
   loginUser,
   logoutUser,
+  persistOnboardingSeen,
   registerUser,
 } from '@/store/slices/authSlice';
-import { FeatureOnboardingTip } from '@/features/onboarding/FeatureOnboardingTip';
+import { OnboardingModal } from '@/features/onboarding/OnboardingModal';
 import { isFirstTimeLogin } from '@/features/onboarding/onboardingUtils';
-import apiClient from '@/services/apiClient';
 
-function makeAuthStore(user) {
-  return configureStore({
-    reducer: { auth: authReducer },
-    preloadedState: {
-      auth: {
-        user,
-        accessToken: user ? 'tok' : null,
-        isAuthenticated: Boolean(user),
-        initialized: true,
-        loading: false,
-        error: null,
-        devVerificationToken: null,
-        needsOnboarding: false,
-      },
-    },
-  });
-}
-
-describe('First-time login detection (timestamps only)', () => {
+describe('First-time login onboarding detection', () => {
   it('returns true only when lastLoginAt is null or previousLoginAt is null', () => {
     expect(isFirstTimeLogin(null)).toBe(false);
+    expect(isFirstTimeLogin({ _id: '1', lastLoginAt: null, previousLoginAt: null })).toBe(true);
     expect(
-      isFirstTimeLogin({ _id: '1', lastLoginAt: null, previousLoginAt: null })
-    ).toBe(true);
-    expect(
-      isFirstTimeLogin({
-        _id: '1',
-        lastLoginAt: '2026-12-26T12:00:00Z',
-        previousLoginAt: null,
-      })
+      isFirstTimeLogin({ _id: '1', lastLoginAt: '2026-12-26T12:00:00Z', previousLoginAt: null })
     ).toBe(true);
     expect(
       isFirstTimeLogin({
@@ -52,126 +26,105 @@ describe('First-time login detection (timestamps only)', () => {
     ).toBe(false);
   });
 
-  it('tracks needsOnboarding cleanly across auth transitions', () => {
-    const base = authReducer(undefined, { type: '@@INIT' });
-    const reg = authReducer(base, {
+  it('optimistically records welcome in seenOnboarding so page refreshes never repeat it', () => {
+    const start = authReducer(undefined, {
       type: registerUser.fulfilled.type,
       payload: {
-        user: { _id: '1', name: 'Asha', lastLoginAt: null, previousLoginAt: null },
+        user: {
+          _id: '1',
+          name: 'Asha',
+          lastLoginAt: null,
+          previousLoginAt: null,
+          seenOnboarding: [],
+        },
         accessToken: 't1',
       },
     });
-    expect(reg.needsOnboarding).toBe(true);
+    expect(start.needsOnboarding).toBe(true);
 
-    const login2 = authReducer(reg, {
+    const marked = authReducer(start, {
+      type: persistOnboardingSeen.pending.type,
+      meta: { arg: ['welcome'] },
+    });
+    expect(marked.user.seenOnboarding).toContain('welcome');
+
+    const secondLogin = authReducer(marked, {
       type: loginUser.fulfilled.type,
       payload: {
         user: {
           _id: '1',
           name: 'Asha',
-          lastLoginAt: '2026-12-27T00:00:00Z',
-          previousLoginAt: '2026-12-26T00:00:00Z',
+          lastLoginAt: '2026-12-27T12:00:00Z',
+          previousLoginAt: '2026-12-26T12:00:00Z',
+          seenOnboarding: ['welcome'],
         },
         accessToken: 't2',
       },
     });
-    expect(login2.needsOnboarding).toBe(false);
+    expect(secondLogin.needsOnboarding).toBe(false);
 
-    const init = authReducer(reg, {
+    const reInit = authReducer(secondLogin, {
       type: initializeAuth.fulfilled.type,
-      payload: { user: { _id: '1', name: 'Asha' }, accessToken: 't3' },
+      payload: { user: secondLogin.user, accessToken: 't3' },
     });
-    expect(init.needsOnboarding).toBe(false);
+    expect(reInit.needsOnboarding).toBe(false);
 
-    const out = authReducer(reg, { type: logoutUser.fulfilled.type });
-    expect(out.needsOnboarding).toBe(false);
+    const loggedOut = authReducer(reInit, { type: logoutUser.fulfilled.type });
+    expect(loggedOut.needsOnboarding).toBe(false);
   });
 });
 
-describe('FeatureOnboardingTip contextual dialog', () => {
-  it('shows once on first login, persists seen key on action, and never shows on 2nd login', async () => {
-    const patchSpy = vi.spyOn(apiClient, 'patch').mockResolvedValue({
-      data: {
-        success: true,
-        data: {
-          user: {
-            _id: '1',
-            name: 'Asha',
-            lastLoginAt: '2026-12-26T12:00:00Z',
-            previousLoginAt: null,
-            seenOnboarding: ['dashboard-create'],
-          },
-        },
-      },
-    });
+describe('OnboardingModal single multi-step dialog', () => {
+  it('uses 70vh height with 70vw large / 90vw small width and walks through all workflows', async () => {
+    const onClose = vi.fn();
+    const onCreateBoard = vi.fn();
+    const onOpenDiscovery = vi.fn();
 
-    const anchor = document.createElement('button');
-    anchor.setAttribute('data-onboarding-target', 'create-board');
-    anchor.getBoundingClientRect = () => ({
-      top: 120,
-      bottom: 164,
-      left: 500,
-      right: 680,
-      width: 180,
-      height: 44,
-      x: 500,
-      y: 120,
-      toJSON: () => {},
-    });
-    document.body.appendChild(anchor);
+    render(
+      <OnboardingModal
+        open
+        firstName="Asha"
+        targetYear={2027}
+        onClose={onClose}
+        onCreateBoard={onCreateBoard}
+        onOpenDiscovery={onOpenDiscovery}
+      />
+    );
 
-    try {
-      const firstStore = makeAuthStore({
-        _id: '1',
-        name: 'Asha',
-        lastLoginAt: '2026-12-26T12:00:00Z',
-        previousLoginAt: null,
-        seenOnboarding: [],
-      });
-      const onAction = vi.fn();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('h-[70vh]');
+    expect(dialog.className).toContain('w-[90vw]');
+    expect(dialog.className).toContain('lg:w-[70vw]');
 
-      const { unmount } = render(
-        <Provider store={firstStore}>
-          <FeatureOnboardingTip
-            onboardingKey="dashboard-create"
-            target="create-board"
-            title="Create your first board"
-            description="Start a board here."
-            actionLabel="Create board"
-            onAction={onAction}
-          />
-        </Provider>
-      );
+    expect(screen.getByText(/Welcome to VisionCraft, Asha!/i)).toBeInTheDocument();
 
-      expect(await screen.findByText('Create your first board')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /create board/i }));
-      expect(onAction).toHaveBeenCalledTimes(1);
-      expect(patchSpy).toHaveBeenCalledWith('/auth/me/onboarding', { keys: ['dashboard-create'] });
-      expect(screen.queryByText('Create your first board')).not.toBeInTheDocument();
-      unmount();
+    const expectedHeadings = [
+      /Organize all your vision boards/i,
+      /Guided Vision Discovery/i,
+      /Media Library & Starter Templates/i,
+      /Interactive drag-and-drop canvas/i,
+      /User-controlled AI assistance/i,
+      /Export anywhere & share safely/i,
+      /You’re all set to begin/i,
+    ];
 
-      // Returning on a 2nd login (previousLoginAt populated) never shows tip even if unseen
-      const secondStore = makeAuthStore({
-        _id: '1',
-        name: 'Asha',
-        lastLoginAt: '2026-12-27T12:00:00Z',
-        previousLoginAt: '2026-12-26T12:00:00Z',
-        seenOnboarding: [],
-      });
-      render(
-        <Provider store={secondStore}>
-          <FeatureOnboardingTip
-            onboardingKey="dashboard-create"
-            target="create-board"
-            title="Create your first board"
-            description="Start a board here."
-          />
-        </Provider>
-      );
-      expect(screen.queryByText('Create your first board')).not.toBeInTheDocument();
-    } finally {
-      anchor.remove();
-      patchSpy.mockRestore();
+    for (const heading of expectedHeadings) {
+      fireEvent.click(screen.getByRole('button', { name: /^next$/i }));
+      expect(await screen.findByText(heading)).toBeInTheDocument();
     }
+
+    fireEvent.click(screen.getByRole('button', { name: /create my first board/i }));
+    expect(onCreateBoard).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes cleanly via Skip tour and Escape', () => {
+    const onClose = vi.fn();
+    render(<OnboardingModal open firstName="Asha" onClose={onClose} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /skip tour/i }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

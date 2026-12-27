@@ -15,7 +15,9 @@ import {
 import { BoardCard } from '@/features/boards/BoardCard';
 import { BoardFormModal } from '@/features/boards/BoardFormModal';
 import { DashboardStats } from '@/features/boards/DashboardStats';
-import { FeatureOnboardingTip } from '@/features/onboarding/FeatureOnboardingTip';
+import { OnboardingModal } from '@/features/onboarding/OnboardingModal';
+import { isFirstTimeLogin } from '@/features/onboarding/onboardingUtils';
+import { persistOnboardingSeen } from '@/store/slices/authSlice';
 import {
   archiveBoard,
   createBoard,
@@ -47,9 +49,14 @@ export function DashboardPage() {
 
   const defaultTargetYear = user?.preferences?.defaultTargetYear || 2027;
   const firstName = (user?.name || 'Creator').trim().split(/\s+/)[0];
-  const seenDashboardCreate = Array.isArray(user?.seenOnboarding)
-    ? user.seenOnboarding.includes('dashboard-create')
+  const seenWelcome = Array.isArray(user?.seenOnboarding)
+    ? user.seenOnboarding.includes('welcome')
     : false;
+  const showOnboarding = isFirstTimeLogin(user) && !seenWelcome;
+
+  const completeOnboarding = () => {
+    dispatch(persistOnboardingSeen(['welcome']));
+  };
 
   useEffect(() => {
     const statsPromise = dispatch(fetchBoardStats());
@@ -177,7 +184,6 @@ export function DashboardPage() {
         <Button
           variant="primary"
           size="lg"
-          data-onboarding-target="create-board"
           leftIcon={<Plus className="h-4 w-4" />}
           onClick={() => setCreateOpen(true)}
         >
@@ -267,11 +273,7 @@ export function DashboardPage() {
         <h2 id="quick-start-heading" className="sr-only">
           Getting started
         </h2>
-        <Card
-          padded
-          data-onboarding-target="dashboard-discovery"
-          className="flex items-start justify-between gap-4"
-        >
+        <Card padded className="flex items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
               <Compass className="h-4.5 w-4.5" aria-hidden="true" />
@@ -288,11 +290,7 @@ export function DashboardPage() {
           </Link>
         </Card>
 
-        <Card
-          padded
-          data-onboarding-target="dashboard-discovery"
-          className="flex items-start justify-between gap-4"
-        >
+        <Card padded className="flex items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-secondary-soft)] text-[var(--color-secondary)]">
               <LayoutTemplate className="h-4.5 w-4.5" aria-hidden="true" />
@@ -321,27 +319,19 @@ export function DashboardPage() {
         onSubmit={handleCreateSubmit}
       />
 
-      <FeatureOnboardingTip
-        onboardingKey="dashboard-create"
-        target="create-board"
-        title="Create your first board"
-        description="Start a fresh vision board for your goals, pick a canvas size, or choose a starter template."
-        icon={Plus}
-        actionLabel="Create board"
-        secondaryLabel="Next"
-        onAction={() => setCreateOpen(true)}
-      />
-
-      <FeatureOnboardingTip
-        onboardingKey="dashboard-discovery"
-        target="dashboard-discovery"
-        title="Guided Vision Discovery"
-        description="Reflect on your life chapters, define goals, and turn them into visual scenes with optional AI help."
-        icon={Compass}
-        actionLabel="Open Discovery"
-        preferredPlacement="top"
-        active={seenDashboardCreate}
-        onAction={() => navigate('/discover')}
+      <OnboardingModal
+        open={showOnboarding}
+        firstName={firstName}
+        targetYear={defaultTargetYear}
+        onClose={completeOnboarding}
+        onCreateBoard={() => {
+          completeOnboarding();
+          setCreateOpen(true);
+        }}
+        onOpenDiscovery={() => {
+          completeOnboarding();
+          navigate('/discover');
+        }}
       />
 
       <BoardFormModal

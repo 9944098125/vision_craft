@@ -37,7 +37,7 @@ export async function markOnboardingSeen({ userId, keys }) {
   const user = await User.findByIdAndUpdate(
     userId,
     { $addToSet: { seenOnboarding: { $each: keys } } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!user) throw notFound();
   return user.toJSON();

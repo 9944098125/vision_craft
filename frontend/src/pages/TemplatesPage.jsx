@@ -23,7 +23,6 @@ import {
 } from '@/features/templates/SaveAsTemplateModal';
 import { TemplatePreviewCanvas } from '@/features/templates/TemplatePreviewCanvas';
 import { TemplatePreviewModal } from '@/features/templates/TemplatePreviewModal';
-import { FeatureOnboardingTip } from '@/features/onboarding/FeatureOnboardingTip';
 import { UseTemplateModal } from '@/features/templates/UseTemplateModal';
 import {
   createBoardFromTemplate,
@@ -205,26 +204,16 @@ export function TemplatesPage() {
           </p>
         </div>
 
-        <div data-onboarding-target="templates-source">
-          <Tabs
-            ariaLabel="Template source"
-            activeTab={activeTab}
-            onChange={handleTabChange}
-            tabs={[
-              { id: 'system', label: 'Starter Gallery' },
-              { id: 'mine', label: 'My Templates' },
-            ]}
-          />
-        </div>
+        <Tabs
+          ariaLabel="Template source"
+          activeTab={activeTab}
+          onChange={handleTabChange}
+          tabs={[
+            { id: 'system', label: 'Starter Gallery' },
+            { id: 'mine', label: 'My Templates' },
+          ]}
+        />
       </div>
-
-      <FeatureOnboardingTip
-        onboardingKey="templates"
-        target="templates-source"
-        title="Start faster with templates"
-        description="Explore 18 curated layouts across 12 categories or reuse templates you saved yourself."
-        icon={Sparkles}
-      />
 
       {/* Filters */}
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">

@@ -39,6 +39,7 @@ export const updatePreferencesBodySchema = z
 export const sessionFamilyParamSchema = z.object({ familyId: z.string().uuid() }).strict();
 
 export const ONBOARDING_KEYS = Object.freeze([
+  'welcome',
   'dashboard-create',
   'dashboard-discovery',
   'boards',

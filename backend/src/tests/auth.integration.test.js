@@ -213,12 +213,9 @@ describe('Complete authentication & authorization integration', () => {
     const obOk = await request(app)
       .patch('/api/v1/auth/me/onboarding')
       .set('Authorization', `Bearer ${ok.body.data.accessToken}`)
-      .send({ keys: ['dashboard-create', 'dashboard-discovery'] });
+      .send({ keys: ['welcome'] });
     assert.equal(obOk.status, 200);
-    assert.deepEqual(obOk.body.data.user.seenOnboarding, [
-      'dashboard-create',
-      'dashboard-discovery',
-    ]);
+    assert.deepEqual(obOk.body.data.user.seenOnboarding, ['welcome']);
 
     // Second login populates previousLoginAt so onboarding never shows again
     const secondLogin = await request(app)
