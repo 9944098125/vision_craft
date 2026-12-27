@@ -300,7 +300,7 @@ export function BoardDetailPage() {
       />
 
       {/* Board Header */}
-      <Card padded className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
+      <Card padded className="flex flex-col gap-5">
         <div className="min-w-0 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={currentBoard.visibility === 'public' ? 'success' : 'neutral'} size="sm">
@@ -339,7 +339,7 @@ export function BoardDetailPage() {
           )}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-[var(--color-border)] pt-4">
           <Button
             variant="secondary"
             size="sm"
