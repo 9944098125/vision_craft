@@ -13,6 +13,7 @@ import {
   getUsage,
   organizeBoard,
   recommendDesign,
+  recommendResizeLayout,
   recommendTemplates,
   refineGoal,
   removeSavedPrompt,
@@ -38,6 +39,7 @@ import {
   recommendDesignBodySchema,
   recommendTemplatesBodySchema,
   refineGoalBodySchema,
+  resizeRecommendationsBodySchema,
   savedPromptParamsSchema,
   savePromptBodySchema,
   suggestScenesBodySchema,
@@ -151,6 +153,12 @@ export function createAiRouter({ enableAiRateLimit = true } = {}) {
     aiRateLimiter,
     validate({ body: boardIdOnlyBodySchema }),
     reviewBoard
+  );
+  router.post(
+    '/resize-recommendations',
+    aiRateLimiter,
+    validate({ body: resizeRecommendationsBodySchema }),
+    recommendResizeLayout
   );
   router.post('/chat', aiRateLimiter, validate({ body: chatBodySchema }), chat);
 

@@ -598,45 +598,45 @@ VisionCraft’s AI assistance is **optional and disabled by default** (`AI_ENABL
 
 ### Configuration (`backend/.env` — single env file)
 
-| Variable                           | Default                        | Purpose                                                    |
-| ---------------------------------- | ------------------------------ | ---------------------------------------------------------- |
-| `AI_ENABLED`                       | `false`                        | Master toggle for AI generation endpoints                  |
-| `AI_PROVIDER`                      | `openrouter`                   | `openrouter` (primary) or `openai`                         |
-| `OPEN_ROUTER_API_KEY`              | optional                       | OpenRouter API key (backend-only)                          |
+| Variable                           | Default                        | Purpose                                                                                               |
+| ---------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `AI_ENABLED`                       | `false`                        | Master toggle for AI generation endpoints                                                             |
+| `AI_PROVIDER`                      | `openrouter`                   | `openrouter` (primary) or `openai`                                                                    |
+| `OPEN_ROUTER_API_KEY`              | optional                       | OpenRouter API key (backend-only)                                                                     |
 | `OPENROUTER_MODEL`                 | optional                       | Model slug required when `AI_ENABLED=true` with OpenRouter (e.g. `nvidia/nemotron-3.5-super-vl:free`) |
-| `OPENROUTER_BASE_URL`              | `https://openrouter.ai/api/v1` | OpenRouter base URL                                        |
-| `AI_IMAGE_ANALYSIS_ENABLED`        | `true`                         | Enables multimodal image analysis when model supports image input |
-| `OPENAI_API_KEY`                   | optional                       | OpenAI API key (only if `AI_PROVIDER=openai`)              |
-| `OPENAI_MODEL`                     | optional                       | OpenAI model slug (only if `AI_PROVIDER=openai`)           |
-| `AI_MAX_REQUESTS_PER_USER_PER_DAY` | `30`                           | Daily UTC request cap per user (`429` with `resetAt`)      |
-| `AI_MAX_OUTPUT_TOKENS`             | `1200`                         | Max tokens requested per completion                        |
-| `AI_REQUEST_TIMEOUT_MS`            | `30000`                        | Upstream provider timeout in milliseconds                  |
+| `OPENROUTER_BASE_URL`              | `https://openrouter.ai/api/v1` | OpenRouter base URL                                                                                   |
+| `AI_IMAGE_ANALYSIS_ENABLED`        | `true`                         | Enables multimodal image analysis when model supports image input                                     |
+| `OPENAI_API_KEY`                   | optional                       | OpenAI API key (only if `AI_PROVIDER=openai`)                                                         |
+| `OPENAI_MODEL`                     | optional                       | OpenAI model slug (only if `AI_PROVIDER=openai`)                                                      |
+| `AI_MAX_REQUESTS_PER_USER_PER_DAY` | `30`                           | Daily UTC request cap per user (`429` with `resetAt`)                                                 |
+| `AI_MAX_OUTPUT_TOKENS`             | `1200`                         | Max tokens requested per completion                                                                   |
+| `AI_REQUEST_TIMEOUT_MS`            | `30000`                        | Upstream provider timeout in milliseconds                                                             |
 
 ### AI Endpoints (`/api/v1/ai`)
 
-| Method   | Endpoint                    | Auth                  | Description                                                                                             |
-| -------- | --------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/status`                   | Public                | Safe feature flags & configured limits (never leaks keys/billing/errors)                                |
-| `GET`    | `/usage`                    | Bearer                | Authenticated user's today count, daily limit, UTC `resetAt`, token totals, and recent metadata         |
-| `GET`    | `/saved-prompts`            | Bearer                | List authenticated user's saved AI image prompts                                                        |
-| `POST`   | `/saved-prompts`            | Bearer                | Save a generated image prompt to MongoDB (owner-scoped)                                                 |
-| `DELETE` | `/saved-prompts/:promptId`  | Bearer                | Delete an owned saved prompt                                                                            |
-| `POST`   | `/refine-goal`              | Bearer (rate-limited) | Refine a rough goal (`default`, `specific`, `realistic`, `milestones`, `simplify`, `ambitious`, `alternatives`) |
-| `POST`   | `/generate-goals`           | Bearer (rate-limited) | Convert aspirations into structured goals with milestones, habits, obstacles, and follow-up questions   |
-| `POST`   | `/breakdown-goal`           | Bearer (rate-limited) | Break a goal into milestones, weekly actions, daily habits, indicators, obstacles, and solutions        |
-| `POST`   | `/suggest-themes`           | Bearer (rate-limited) | Recommend life chapters strictly from VisionCraft's 12-category allowlist                               |
-| `POST`   | `/suggest-scenes`           | Bearer (rate-limited) | Generate 3 vivid, photographable visual scene concepts                                                  |
-| `POST`   | `/board-content`            | Bearer (rate-limited) | Generate board titles, descriptions, AI-original statements, affirmations, keywords, visual direction   |
-| `POST`   | `/text-assist`              | Bearer (rate-limited) | Editor text assistant (13 actions: generate, rewrite, improve, shorten, expand, grammar, tone, etc.)    |
-| `POST`   | `/generate-captions`        | Bearer (rate-limited) | Generate 4 concise tone-matched captions                                                                |
-| `POST`   | `/generate-affirmations`    | Bearer (rate-limited) | Generate 4 grounded, present-tense affirmations                                                         |
-| `POST`   | `/generate-image-prompt`    | Bearer (rate-limited) | Build editable text-to-image prompts (1–3 variations) with style & aspect ratio controls                |
-| `POST`   | `/analyze-image`            | Bearer (rate-limited) | Analyze an owned `MediaAsset` via multimodal model (explicit user action only)                          |
-| `POST`   | `/recommend-design`         | Bearer (rate-limited) | Recommend real supported color palettes, typography pairings, and layout presets (allowlist-filtered)   |
-| `POST`   | `/recommend-templates`      | Bearer (rate-limited) | Match goals to real system or personal templates (allowlist-filtered)                                   |
-| `POST`   | `/organize-board`           | Bearer (rate-limited) | Suggest sections, groupings, duplicates, missing categories, hierarchy, and clutter reduction tips      |
-| `POST`   | `/review-board`             | Bearer (rate-limited) | Provide constructive clarity, alignment, consistency, and layout feedback                               |
-| `POST`   | `/chat`                     | Bearer (rate-limited) | Board-context read-only AI assistant (bounded history; never modifies boards automatically)             |
+| Method   | Endpoint                   | Auth                  | Description                                                                                                     |
+| -------- | -------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/status`                  | Public                | Safe feature flags & configured limits (never leaks keys/billing/errors)                                        |
+| `GET`    | `/usage`                   | Bearer                | Authenticated user's today count, daily limit, UTC `resetAt`, token totals, and recent metadata                 |
+| `GET`    | `/saved-prompts`           | Bearer                | List authenticated user's saved AI image prompts                                                                |
+| `POST`   | `/saved-prompts`           | Bearer                | Save a generated image prompt to MongoDB (owner-scoped)                                                         |
+| `DELETE` | `/saved-prompts/:promptId` | Bearer                | Delete an owned saved prompt                                                                                    |
+| `POST`   | `/refine-goal`             | Bearer (rate-limited) | Refine a rough goal (`default`, `specific`, `realistic`, `milestones`, `simplify`, `ambitious`, `alternatives`) |
+| `POST`   | `/generate-goals`          | Bearer (rate-limited) | Convert aspirations into structured goals with milestones, habits, obstacles, and follow-up questions           |
+| `POST`   | `/breakdown-goal`          | Bearer (rate-limited) | Break a goal into milestones, weekly actions, daily habits, indicators, obstacles, and solutions                |
+| `POST`   | `/suggest-themes`          | Bearer (rate-limited) | Recommend life chapters strictly from VisionCraft's 12-category allowlist                                       |
+| `POST`   | `/suggest-scenes`          | Bearer (rate-limited) | Generate 3 vivid, photographable visual scene concepts                                                          |
+| `POST`   | `/board-content`           | Bearer (rate-limited) | Generate board titles, descriptions, AI-original statements, affirmations, keywords, visual direction           |
+| `POST`   | `/text-assist`             | Bearer (rate-limited) | Editor text assistant (13 actions: generate, rewrite, improve, shorten, expand, grammar, tone, etc.)            |
+| `POST`   | `/generate-captions`       | Bearer (rate-limited) | Generate 4 concise tone-matched captions                                                                        |
+| `POST`   | `/generate-affirmations`   | Bearer (rate-limited) | Generate 4 grounded, present-tense affirmations                                                                 |
+| `POST`   | `/generate-image-prompt`   | Bearer (rate-limited) | Build editable text-to-image prompts (1–3 variations) with style & aspect ratio controls                        |
+| `POST`   | `/analyze-image`           | Bearer (rate-limited) | Analyze an owned `MediaAsset` via multimodal model (explicit user action only)                                  |
+| `POST`   | `/recommend-design`        | Bearer (rate-limited) | Recommend real supported color palettes, typography pairings, and layout presets (allowlist-filtered)           |
+| `POST`   | `/recommend-templates`     | Bearer (rate-limited) | Match goals to real system or personal templates (allowlist-filtered)                                           |
+| `POST`   | `/organize-board`          | Bearer (rate-limited) | Suggest sections, groupings, duplicates, missing categories, hierarchy, and clutter reduction tips              |
+| `POST`   | `/review-board`            | Bearer (rate-limited) | Provide constructive clarity, alignment, consistency, and layout feedback                                       |
+| `POST`   | `/chat`                    | Bearer (rate-limited) | Board-context read-only AI assistant (bounded history; never modifies boards automatically)                     |
 
 ### Production Deployment (Railway + Vercel)
 
@@ -746,3 +746,43 @@ Mongoose transaction paths retain their standalone-database fallback. Test conne
 Automated security and feature tests cover authentication/session revocation, ownership and strict request validation, upload signatures and rollback, public sharing DTOs, NoSQL operator stripping, safe error responses, rate-limit capacity, board revisions, editor persistence, and preferences. Run `pnpm test`, `pnpm lint`, `pnpm format:check`, `pnpm build`, and `pnpm audit --recursive` from the repository root.
 
 Browser-level responsive and workflow verification remains a manual requirement when native Chrome control is unavailable. At each target viewport, first confirm the browser-reported `window.innerWidth` and `window.innerHeight`; then inspect the dashboard, settings, editor, export modal, sharing modal, and public viewer. Automated component tests do not replace this check. The production build still reports large JavaScript chunks; no bundle-splitting change was made without browser profiling evidence.
+
+## AI-Powered Social Media Resizer (Prompt 17)
+
+Users can adapt any existing vision board into platform-specific social media formats without modifying the original board, its autosave state, or its revision history. Launch it via **"Resize for Social Media"** on the board detail page (`/boards/:boardId`) or inside the editor toolbar (`EditorToolbar` desktop button and `More` menu).
+
+### Supported Platforms & Export Canvas Dimensions
+
+| Platform  | Format            | Dimensions    | Aspect Ratio |
+| --------- | ----------------- | ------------- | ------------ |
+| LinkedIn  | Profile banner    | `1584 × 396`  | `4:1`        |
+| LinkedIn  | Company banner    | `1128 × 191`  | `5.9:1`      |
+| Instagram | Square post       | `1080 × 1080` | `1:1`        |
+| Instagram | Portrait post     | `1080 × 1350` | `4:5`        |
+| Instagram | Story             | `1080 × 1920` | `9:16`       |
+| Facebook  | Cover             | `851 × 315`   | `2.7:1`      |
+| YouTube   | Channel banner    | `2560 × 1440` | `16:9`       |
+| Pinterest | Standard pin      | `1000 × 1500` | `2:3`        |
+| X         | Header            | `1500 × 500`  | `3:1`        |
+| Custom    | Custom dimensions | `100–4096 px` | User-defined |
+
+> **Safe-area note:** These dimensions represent export canvas sizes, **not** guarantees of platform safe areas. The preview-only dashed safe-area overlay is an approximate visual guide (excluded from exported PNG/JPG files) because platforms update profile-photo overlaps and UI chrome across devices and app versions.
+
+### Layout Transformation Engine & Non-Destructive Workflow
+
+- Implemented in `frontend/src/features/resizer/resizeLayoutEngine.js` as pure, non-mutating transforms over the structured canvas document (`canvasSettings` + `elements`).
+- Supports **Fit** (preserve all content without cropping), **Fill** (cover target dimensions with controlled crop), **Center / Top / Bottom** alignment, custom horizontal/vertical offset sliders, text readability scale, and padding background swatches.
+- Preserves element aspect ratios (never stretches images or distorts text), rotation, z-index stacking order, backgrounds, and decorative elements. Text font sizes are clamped to `[10, 240] px` on the output canvas.
+- **Export reuse:** Delegates PNG/JPG rendering, quality control, cancellation, CORS fallback, and filename sanitization directly to the existing `runBoardExport` pipeline (`frontend/src/features/export/exportService.js`).
+- **Save as new board:** Explicitly creates a separate copy via `createBoardRequest` using fresh element IDs and unlinked `themeId: null` values while keeping the original board untouched.
+
+### OpenRouter AI Layout Recommendations & Fallback
+
+- Backend endpoint: `POST /api/v1/ai/resize-recommendations` (protected by `requireAuth`, `aiRateLimiter`, and strict Zod validation; sends only compact element bounds and short stripped labels — never private user data, prompts, or credentials).
+- Uses the existing OpenRouter adapter (`backend/src/integrations/ai/aiProvider.js`, model configured via `OPENROUTER_MODEL`).
+- Server-side allowlisting strips hallucinated element IDs, limits `hideDecorativeIds` to `shape`/`sticker`/`decorative`, restricts `textResizeSuggestions` to `text` elements (`scaleMultiplier` `[0.65, 1.5]`), and clamps `repositionSuggestions` (`xPct`/`yPct` `[0.05, 0.95]`).
+- Users preview, accept/reject per item, apply, or revert AI recommendations at any time. When AI is disabled (`AI_ENABLED=false`) or unavailable, all deterministic layout, safe-area guide, and export features continue working normally.
+
+### Manual Browser Verification Checklist (Pending)
+
+Verify at `1440×900`, `1280×800`, `768×1024`, `390×844`, and `375×812` with browser-reported viewport dimensions: open `"Resize for Social Media"` from both `/boards/:boardId` and `/boards/:boardId/editor`, switch across platform presets and custom dimensions, toggle safe-area guide, request/apply/revert AI tips, export PNG/JPG, save as new board, and confirm the original board remains unchanged.

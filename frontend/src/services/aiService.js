@@ -148,6 +148,14 @@ export async function reviewBoardRequest(payload, signal) {
   return data;
 }
 
+export async function recommendResizeLayoutRequest(payload, signal) {
+  const { data } = await apiClient.post(API_ENDPOINTS.AI.RESIZE_RECOMMENDATIONS, payload, {
+    signal,
+    timeout: AI_REQUEST_TIMEOUT_MS,
+  });
+  return data;
+}
+
 export async function chatAssistantRequest(payload, signal) {
   const { data } = await apiClient.post(API_ENDPOINTS.AI.CHAT, payload, {
     signal,

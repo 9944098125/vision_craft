@@ -12,7 +12,14 @@ import { HTTP_STATUS } from '../constants/httpStatus.js';
 import { SYSTEM_TEMPLATES } from '../constants/systemTemplates.js';
 import { createTextAiProvider, getAiProviderStatus } from '../integrations/ai/aiProvider.js';
 import { getImageProviderStatus } from '../integrations/ai/imageProvider.js';
-import { AIUsage, MediaAsset, SavedPrompt, Template, VisionBoard, VisionTheme } from '../models/index.js';
+import {
+  AIUsage,
+  MediaAsset,
+  SavedPrompt,
+  Template,
+  VisionBoard,
+  VisionTheme,
+} from '../models/index.js';
 import { ApiError } from '../utils/apiError.js';
 import {
   affirmationGenerationOutputSchema,
@@ -27,6 +34,7 @@ import {
   goalRefinementOutputSchema,
   imageAnalysisOutputSchema,
   imagePromptOutputSchema,
+  resizeRecommendationsOutputSchema,
   sceneSuggestionsOutputSchema,
   templateRecommendationsOutputSchema,
   textAssistOutputSchema,
@@ -45,6 +53,7 @@ import {
   buildGoalRefinementPrompt,
   buildImageAnalysisPrompt,
   buildImagePromptBuilder,
+  buildResizeRecommendationsPrompt,
   buildSceneSuggestionsPrompt,
   buildTemplateRecommendationPrompt,
   buildTextAssistPrompt,
@@ -285,6 +294,7 @@ export function getPublicAiStatus() {
       templateRecommendations: available,
       boardOrganization: available,
       boardReview: available,
+      resizeRecommendations: available,
       chatAssistant: available,
       imageGeneration: Boolean(imageStatus.enabled && imageStatus.configured),
     },
@@ -699,9 +709,9 @@ export async function recommendDesignWithAi(userId, input, signal) {
       const palettes = [...new Set(data.paletteIds.filter((id) => paletteSet.has(id)))].map((id) =>
         SUPPORTED_COLOR_PALETTES.find((p) => p.id === id)
       );
-      const typography = [
-        ...new Set(data.typographyIds.filter((id) => typographySet.has(id))),
-      ].map((id) => SUPPORTED_TYPOGRAPHY_PAIRINGS.find((t) => t.id === id));
+      const typography = [...new Set(data.typographyIds.filter((id) => typographySet.has(id)))].map(
+        (id) => SUPPORTED_TYPOGRAPHY_PAIRINGS.find((t) => t.id === id)
+      );
       const layouts = [...new Set(data.layoutIds.filter((id) => layoutSet.has(id)))].map((id) =>
         SUPPORTED_LAYOUT_PRESETS.find((l) => l.id === id)
       );
@@ -785,6 +795,115 @@ export async function reviewBoardWithAi(userId, input, signal) {
       boardId: input.boardId,
       count: boardContext.elementCount,
       goals: boardContext.goals,
+    },
+    signal,
+  });
+}
+
+export async function recommendResizeLayoutWithAi(userId, input, signal) {
+  const board = await VisionBoard.findOne({
+    _id: input.boardId,
+    owner: userId,
+    status: { $ne: 'deleted' },
+  })
+    .select('title canvasSettings elements')
+    .lean();
+
+  if (!board) {
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, 'Vision board not found.', [], 'BOARD_NOT_FOUND');
+  }
+
+  const allElements = board.elements || [];
+  const validIdMap = new Map(allElements.map((el) => [String(el.id), el]));
+  const compactElements = allElements.slice(0, 45).map((el) => ({
+    id: el.id,
+    type: el.type,
+    label: (el.metadata?.label || '').slice(0, 60),
+    x: Math.round(el.x || 0),
+    y: Math.round(el.y || 0),
+    width: Math.round(el.width || 0),
+    height: Math.round(el.height || 0),
+    rotation: Math.round(el.rotation || 0),
+    zIndex: el.zIndex ?? 0,
+    hidden: Boolean(el.hidden),
+    fontSize: el.type === 'text' ? Math.round(el.styles?.fontSize || 24) : undefined,
+    text:
+      el.type === 'text'
+        ? String(el.content?.text || '')
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 80)
+        : undefined,
+  }));
+
+  const boardContext = {
+    canvasSize: {
+      width: board.canvasSettings?.width || 1600,
+      height: board.canvasSettings?.height || 1200,
+    },
+    elements: compactElements,
+  };
+
+  return runAiGeneration({
+    userId,
+    operation: 'resize_recommendations',
+    prompt: buildResizeRecommendationsPrompt(input, boardContext),
+    outputSchema: resizeRecommendationsOutputSchema,
+    boardId: input.boardId,
+    cachePayload: {
+      boardId: input.boardId,
+      targetWidth: input.targetWidth,
+      targetHeight: input.targetHeight,
+      fitMode: input.fitMode,
+      count: compactElements.length,
+    },
+    transformResult(data) {
+      const prominentElementIds = [
+        ...new Set(data.prominentElementIds.filter((id) => validIdMap.has(id))),
+      ];
+      const hideDecorativeIds = [
+        ...new Set(
+          data.hideDecorativeIds.filter((id) => {
+            const el = validIdMap.get(id);
+            return el && (el.type === 'shape' || el.type === 'sticker' || el.type === 'decorative');
+          })
+        ),
+      ];
+      const textResizeSuggestions = data.textResizeSuggestions
+        .filter((s) => validIdMap.get(s.elementId)?.type === 'text')
+        .map((s) => ({
+          elementId: s.elementId,
+          label: validIdMap.get(s.elementId)?.metadata?.label || 'Text',
+          scaleMultiplier: Math.max(0.65, Math.min(1.5, Number(s.scaleMultiplier) || 1)),
+          reason: s.reason,
+        }));
+      const repositionSuggestions = data.repositionSuggestions
+        .filter((s) => validIdMap.has(s.elementId))
+        .map((s) => ({
+          elementId: s.elementId,
+          label: validIdMap.get(s.elementId)?.metadata?.label || validIdMap.get(s.elementId)?.type,
+          xPct: Math.max(
+            0.05,
+            Math.min(0.95, Number.isFinite(Number(s.xPct)) ? Number(s.xPct) : 0.5)
+          ),
+          yPct: Math.max(
+            0.05,
+            Math.min(0.95, Number.isFinite(Number(s.yPct)) ? Number(s.yPct) : 0.5)
+          ),
+          reason: s.reason,
+        }));
+
+      return {
+        summary: data.summary,
+        compositionAdvice: data.compositionAdvice,
+        recommendedFitMode: data.recommendedFitMode,
+        prominentElementIds,
+        hideDecorativeIds,
+        textResizeSuggestions,
+        repositionSuggestions,
+        safeAreaNotes: data.safeAreaNotes,
+      };
     },
     signal,
   });

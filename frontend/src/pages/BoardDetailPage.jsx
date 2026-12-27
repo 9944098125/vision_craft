@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
-import { Compass, Globe, Lock, Palette, Pencil, Plus, Share2, Target } from 'lucide-react';
+import { Compass, Globe, Lock, Palette, Pencil, Plus, Scaling, Share2, Target } from 'lucide-react';
 import {
   Badge,
   BoardCardSkeleton,
@@ -34,6 +34,9 @@ import { useNotification } from '@/hooks/useNotification';
 import { formatRelativeTime } from '@/utils/formatters';
 import { PAGE_TRANSITION } from '@/constants/motion';
 import { ShareBoardModal } from '@/features/sharing/ShareBoardModal';
+import { SocialMediaResizer } from '@/features/resizer/SocialMediaResizer';
+import { getEditorDocumentRequest } from '@/services/editorService';
+import { fetchAiStatus } from '@/store/slices/aiSlice';
 
 export function BoardDetailPage() {
   const { boardId } = useParams();
@@ -67,6 +70,9 @@ export function BoardDetailPage() {
   const [reordering, setReordering] = useState(false);
   const [pickerTheme, setPickerTheme] = useState(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [resizerOpen, setResizerOpen] = useState(false);
+  const [resizerDoc, setResizerDoc] = useState(null);
+  const [loadingResizerDoc, setLoadingResizerDoc] = useState(false);
 
   const defaultTargetYear =
     currentBoard?.targetYear || user?.preferences?.defaultTargetYear || 2027;
@@ -219,6 +225,27 @@ export function BoardDetailPage() {
     }
   };
 
+  const handleOpenResizer = async () => {
+    setLoadingResizerDoc(true);
+    try {
+      dispatch(fetchAiStatus());
+      const res = await getEditorDocumentRequest(boardId);
+      const doc = res?.data;
+      setResizerDoc({
+        canvasSettings: doc?.canvasSettings || currentBoard?.canvasSettings,
+        elements: Array.isArray(doc?.elements) ? doc.elements : [],
+      });
+      setResizerOpen(true);
+    } catch (err) {
+      notification.error(
+        err?.message || 'Could not load board layout for resizing.',
+        'Resizer unavailable'
+      );
+    } finally {
+      setLoadingResizerDoc(false);
+    }
+  };
+
   if (loadingCurrent && currentBoard?._id !== boardId) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
@@ -297,6 +324,15 @@ export function BoardDetailPage() {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={loadingResizerDoc}
+            leftIcon={<Scaling className="h-3.5 w-3.5" />}
+            onClick={handleOpenResizer}
+          >
+            Resize for Social Media
+          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -477,6 +513,28 @@ export function BoardDetailPage() {
         board={currentBoard}
         onBoardChanged={() => dispatch(fetchBoardById(boardId))}
       />
+
+      {resizerOpen && resizerDoc && (
+        <SocialMediaResizer
+          open={resizerOpen}
+          boardId={boardId}
+          boardTitle={currentBoard.title}
+          targetYear={currentBoard.targetYear}
+          canvasSettings={resizerDoc.canvasSettings}
+          elements={resizerDoc.elements}
+          onClose={() => setResizerOpen(false)}
+          onExportSuccess={(res) =>
+            notification.success(`Exported ${res.filename}.`, 'Social export complete')
+          }
+          onSavedAsNewBoard={(created) => {
+            dispatch(fetchBoardStats());
+            notification.success(
+              `Saved resized copy "${created?.title || 'New board'}". Your original board is untouched.`,
+              'New board created'
+            );
+          }}
+        />
+      )}
 
       <GoalFormModal
         open={goalModalOpen}

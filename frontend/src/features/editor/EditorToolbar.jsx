@@ -12,6 +12,7 @@ import {
   PanelLeft,
   Redo2,
   Save,
+  Scaling,
   SlidersHorizontal,
   Undo2,
   ZoomIn,
@@ -45,6 +46,7 @@ export function EditorToolbar({
   onOpenConflict,
   onOpenHistory,
   onOpenExport,
+  onOpenResizer,
   onOpenShortcuts,
   onToggleLeftDrawer,
   onToggleRightDrawer,
@@ -62,6 +64,12 @@ export function EditorToolbar({
       label: 'Export board',
       icon: <Download className="h-4 w-4" />,
       onClick: onOpenExport,
+    },
+    {
+      id: 'resize-social',
+      label: 'Resize for Social Media',
+      icon: <Scaling className="h-4 w-4" />,
+      onClick: onOpenResizer,
     },
     { divider: true },
     {
@@ -211,6 +219,19 @@ export function EditorToolbar({
               onClick={onOpenHistory}
             >
               <Clock className="h-4 w-4" aria-hidden="true" />
+            </IconButton>
+          </Tooltip>
+        )}
+
+        {!previewMode && (
+          <Tooltip content="Resize for Social Media" placement="bottom">
+            <IconButton
+              label="Resize for Social Media"
+              size="sm"
+              className="hidden sm:inline-flex"
+              onClick={onOpenResizer}
+            >
+              <Scaling className="h-4 w-4" aria-hidden="true" />
             </IconButton>
           </Tooltip>
         )}

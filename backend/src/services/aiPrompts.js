@@ -16,11 +16,13 @@ const SECURITY_GUARD = `SECURITY & OUTPUT RULES:
 
 const REFINE_MODE_INSTRUCTIONS = {
   default: 'Refine this goal into a specific, actionable, realistic plan.',
-  specific: 'Make this goal much more concrete and specific with clear observable success criteria.',
+  specific:
+    'Make this goal much more concrete and specific with clear observable success criteria.',
   realistic: 'Make this goal more realistic, grounded, and sustainable without losing intention.',
   milestones: 'Focus on breaking this goal into 4 to 6 progressive, achievable milestones.',
   simplify: 'Simplify this goal so it is concise, clear, and effortless to remember.',
-  ambitious: 'Elevate this goal to a bolder, more inspiring stretch version while remaining honest.',
+  ambitious:
+    'Elevate this goal to a bolder, more inspiring stretch version while remaining honest.',
   alternatives: 'Keep the intent and offer 3 to 4 creative alternative goal phrasings.',
 };
 
@@ -456,6 +458,46 @@ Return JSON with keys:
       boardContext: boardContext || null,
       recentConversation: (input.history || []).slice(-10),
       userMessage: input.message,
+    },
+  };
+}
+
+export function buildResizeRecommendationsPrompt(input, boardContext) {
+  return {
+    systemPrompt: `You are a layout adaptation director for VisionCraft's Social Media Resizer.
+Analyze the board's compact elements list and recommend how to adapt it to the target aspect ratio without mutating the original board.
+ONLY reference exact "id" values from userPayload.elements — never invent element IDs.
+For xPct and yPct, use normalized center coordinates between 0.08 and 0.92.
+For scaleMultiplier, stay strictly between 0.65 and 1.5.
+Only suggest hiding decorative elements (shape/sticker) when the target aspect ratio is very narrow or crowded.
+${SECURITY_GUARD}
+Return JSON with keys:
+{
+  "summary": "concise overview of the adaptation strategy (max 300 chars)",
+  "compositionAdvice": "practical guidance for this aspect ratio (max 300 chars)",
+  "recommendedFitMode": "fit | fill",
+  "prominentElementIds": ["up to 4 exact ids to emphasize"],
+  "hideDecorativeIds": ["0 to 4 exact ids of non-essential decorative/shape/sticker items to hide if crowded"],
+  "textResizeSuggestions": [
+    { "elementId": "exact id", "scaleMultiplier": 1.15, "reason": "short reason" }
+  ],
+  "repositionSuggestions": [
+    { "elementId": "exact id", "xPct": 0.5, "yPct": 0.5, "reason": "short reason" }
+  ],
+  "safeAreaNotes": ["1 to 3 practical safe-area reminders"]
+}`,
+    userPayload: {
+      target: {
+        platform: input.platform,
+        format: input.format,
+        width: input.targetWidth,
+        height: input.targetHeight,
+        aspectRatio: Number((input.targetWidth / Math.max(1, input.targetHeight)).toFixed(2)),
+        currentFitMode: input.fitMode,
+        safeAreaNote: input.safeAreaNote || null,
+      },
+      sourceCanvas: boardContext.canvasSize,
+      elements: boardContext.elements,
     },
   };
 }

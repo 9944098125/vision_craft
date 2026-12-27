@@ -221,6 +221,18 @@ export const boardIdOnlyBodySchema = z
   })
   .strict();
 
+export const resizeRecommendationsBodySchema = z
+  .object({
+    boardId: objectIdSchema,
+    platform: z.string().trim().min(1).max(40),
+    format: z.string().trim().min(1).max(60),
+    targetWidth: z.coerce.number().int().min(100).max(4096),
+    targetHeight: z.coerce.number().int().min(100).max(4096),
+    fitMode: z.enum(['fit', 'fill']).default('fit'),
+    safeAreaNote: safeText(280).optional(),
+  })
+  .strict();
+
 export const chatBodySchema = z
   .object({
     boardId: objectIdSchema.optional(),
@@ -445,6 +457,36 @@ export const boardReviewOutputSchema = z.object({
   missingElements: z.array(z.string().trim().max(240)).max(4).default([]),
   redundancies: z.array(z.string().trim().max(240)).max(4).default([]),
   nextSteps: z.array(z.string().trim().max(240)).max(5).default([]),
+});
+
+export const resizeRecommendationsOutputSchema = z.object({
+  summary: z.string().trim().min(1).max(400),
+  compositionAdvice: z.string().trim().max(400).default(''),
+  recommendedFitMode: z.enum(['fit', 'fill']).default('fit'),
+  prominentElementIds: z.array(z.string().trim().max(100)).max(8).default([]),
+  hideDecorativeIds: z.array(z.string().trim().max(100)).max(10).default([]),
+  textResizeSuggestions: z
+    .array(
+      z.object({
+        elementId: z.string().trim().min(1).max(100),
+        scaleMultiplier: z.coerce.number().min(0.65).max(1.5).default(1),
+        reason: z.string().trim().max(220).default(''),
+      })
+    )
+    .max(8)
+    .default([]),
+  repositionSuggestions: z
+    .array(
+      z.object({
+        elementId: z.string().trim().min(1).max(100),
+        xPct: z.coerce.number().min(0).max(1),
+        yPct: z.coerce.number().min(0).max(1),
+        reason: z.string().trim().max(220).default(''),
+      })
+    )
+    .max(8)
+    .default([]),
+  safeAreaNotes: z.array(z.string().trim().max(220)).max(5).default([]),
 });
 
 export const chatOutputSchema = z.object({

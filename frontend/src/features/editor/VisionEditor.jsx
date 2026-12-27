@@ -43,6 +43,7 @@ import { updateBoardRequest } from '@/services/boardService';
 import { fetchAiStatus } from '@/store/slices/aiSlice';
 import { AIAssistModal } from '@/features/ai/AIAssistModal';
 import { ExportModal } from '@/features/export/ExportModal';
+import { SocialMediaResizer } from '@/features/resizer/SocialMediaResizer';
 import { getEditorDocumentRequest } from '@/services/editorService';
 import { useNotification } from '@/hooks/useNotification';
 import { computeDocumentSignature, createAutosaveCoordinator } from './autosaveCoordinator';
@@ -145,6 +146,7 @@ export function VisionEditor({ boardId }) {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [resizerOpen, setResizerOpen] = useState(false);
   const [conflictModalOpen, setConflictModalOpen] = useState(false);
   const [pendingRecoveryDraft, setPendingRecoveryDraft] = useState(null);
   const [pendingTemplate, setPendingTemplate] = useState(null);
@@ -883,6 +885,7 @@ export function VisionEditor({ boardId }) {
         onOpenConflict={() => setConflictModalOpen(true)}
         onOpenHistory={handleOpenHistory}
         onOpenExport={() => setExportOpen(true)}
+        onOpenResizer={() => setResizerOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onToggleLeftDrawer={() => setLeftDrawerOpen(true)}
         onToggleRightDrawer={() => setRightDrawerOpen(true)}
@@ -1166,6 +1169,28 @@ export function VisionEditor({ boardId }) {
           onExportSuccess={(res) =>
             notification.success(`Exported ${res.filename}.`, 'Export complete')
           }
+        />
+      )}
+
+      {/* Non-destructive AI-Powered Social Media Resizer */}
+      {resizerOpen && (
+        <SocialMediaResizer
+          open={resizerOpen}
+          boardId={boardId}
+          boardTitle={board?.title}
+          targetYear={board?.targetYear}
+          canvasSettings={canvasSettings}
+          elements={elements}
+          onClose={() => setResizerOpen(false)}
+          onExportSuccess={(res) =>
+            notification.success(`Exported ${res.filename}.`, 'Social export complete')
+          }
+          onSavedAsNewBoard={(created) => {
+            notification.success(
+              `Saved resized copy "${created?.title || 'New board'}". Your original board is untouched.`,
+              'New board created'
+            );
+          }}
         />
       )}
     </div>

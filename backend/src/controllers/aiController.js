@@ -16,6 +16,7 @@ import {
   listSavedPrompts,
   organizeBoardWithAi,
   recommendDesignWithAi,
+  recommendResizeLayoutWithAi,
   recommendTemplatesWithAi,
   refineGoalWithAi,
   reviewBoardWithAi,
@@ -242,6 +243,19 @@ export const reviewBoard = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     statusCode: HTTP_STATUS.OK,
     message: 'Board review ready',
+    data,
+  });
+});
+
+export const recommendResizeLayout = asyncHandler(async (req, res) => {
+  const data = await recommendResizeLayoutWithAi(
+    req.user._id,
+    req.body,
+    createAbortSignalForRequest(req, res)
+  );
+  return sendSuccess(res, {
+    statusCode: HTTP_STATUS.OK,
+    message: 'Resize layout recommendations ready',
     data,
   });
 });

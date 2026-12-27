@@ -805,4 +805,195 @@ describe('AI Integration, Provider Abstraction, Limits & Security (Prompt 11)', 
     const userCount = await User.countDocuments({});
     assert.ok(userCount >= 2);
   });
+
+  it('supports POST /api/v1/ai/resize-recommendations with auth, isolation, validation, and ID allowlisting (Prompt 17)', async () => {
+    const boardRes = await request(app)
+      .post('/api/v1/boards')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        title: 'Social Resize Test Board',
+        targetYear: 2027,
+        elements: [
+          {
+            id: 'el-title-1',
+            type: 'text',
+            x: 80,
+            y: 60,
+            width: 500,
+            height: 120,
+            rotation: 0,
+            zIndex: 1,
+            opacity: 1,
+            content: { text: 'Build Something Meaningful' },
+            styles: { fontSize: 48, fontWeight: 800, color: '#1C1917' },
+            metadata: { label: 'Main Headline' },
+          },
+          {
+            id: 'el-img-1',
+            type: 'image',
+            x: 640,
+            y: 120,
+            width: 600,
+            height: 400,
+            rotation: 4,
+            zIndex: 0,
+            opacity: 1,
+            content: {
+              url: 'https://res.cloudinary.com/demo/image/upload/sample.jpg',
+              alt: 'Demo',
+            },
+            metadata: { label: 'Hero Photo' },
+          },
+          {
+            id: 'el-sticker-1',
+            type: 'sticker',
+            x: 1200,
+            y: 900,
+            width: 90,
+            height: 90,
+            rotation: -6,
+            zIndex: 2,
+            opacity: 0.9,
+            content: { stickerKey: 'sparkles' },
+            metadata: { label: 'Corner Sparkle' },
+          },
+        ],
+      });
+    assert.equal(boardRes.status, 201);
+    const boardIdA = boardRes.body.data.board._id;
+
+    // 1. Auth required (401)
+    const unauth = await request(app).post('/api/v1/ai/resize-recommendations').send({
+      boardId: boardIdA,
+      platform: 'Instagram',
+      format: 'Story',
+      targetWidth: 1080,
+      targetHeight: 1920,
+      fitMode: 'fit',
+    });
+    assert.equal(unauth.status, 401);
+
+    // 2. Disabled AI returns 503 so frontend falls back cleanly
+    setAiProviderForTests({ enabled: false, configured: false });
+    const disabledRes = await request(app)
+      .post('/api/v1/ai/resize-recommendations')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        boardId: boardIdA,
+        platform: 'Instagram',
+        format: 'Story',
+        targetWidth: 1080,
+        targetHeight: 1920,
+        fitMode: 'fit',
+      });
+    assert.equal(disabledRes.status, 503);
+
+    // 3. Invalid dimensions rejected (422)
+    setAiProviderForTests(
+      makeMockProvider(async () => ({ provider: 'openrouter', model: 'mock', data: {} }))
+    );
+    const badDims = await request(app)
+      .post('/api/v1/ai/resize-recommendations')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        boardId: boardIdA,
+        platform: 'Custom',
+        format: 'Custom dimensions',
+        targetWidth: 40,
+        targetHeight: 9999,
+        fitMode: 'fit',
+      });
+    assert.equal(badDims.status, 422);
+
+    // 4. Cross-user board isolation (404)
+    const crossUser = await request(app)
+      .post('/api/v1/ai/resize-recommendations')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({
+        boardId: boardIdA,
+        platform: 'LinkedIn',
+        format: 'Profile banner',
+        targetWidth: 1584,
+        targetHeight: 396,
+        fitMode: 'fit',
+      });
+    assert.equal(crossUser.status, 404);
+
+    // 5. Filters hallucinated IDs, blocks hiding text/image, restricts text resize to text, clamps xPct/yPct
+    setAiProviderForTests(
+      makeMockProvider(async () => ({
+        provider: 'openrouter',
+        model: 'mock/resize',
+        usage: { inputTokens: 90, outputTokens: 110, totalTokens: 200 },
+        data: {
+          summary: 'Prioritize the headline in the safe center strip.',
+          compositionAdvice: 'Scale headline slightly up and hide corner sticker.',
+          recommendedFitMode: 'fit',
+          prominentElementIds: ['el-title-1', 'el-img-1', 'hallucinated-id'],
+          hideDecorativeIds: ['el-sticker-1', 'el-title-1', 'el-img-1', 'fake-deco'],
+          textResizeSuggestions: [
+            { elementId: 'el-title-1', scaleMultiplier: 1.2, reason: 'Boost readability' },
+            { elementId: 'el-img-1', scaleMultiplier: 1.1, reason: 'Wrong type should drop' },
+            { elementId: 'ghost-text', scaleMultiplier: 0.9, reason: 'Unknown ID should drop' },
+          ],
+          repositionSuggestions: [
+            { elementId: 'el-title-1', xPct: 0.0, yPct: 1.0, reason: 'Clamp to safe bounds' },
+            { elementId: 'not-on-board', xPct: 0.5, yPct: 0.5, reason: 'Should drop' },
+          ],
+          safeAreaNotes: ['Keep left edge clear for profile avatar.'],
+        },
+      }))
+    );
+
+    const okRes = await request(app)
+      .post('/api/v1/ai/resize-recommendations')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        boardId: boardIdA,
+        platform: 'LinkedIn',
+        format: 'Profile banner',
+        targetWidth: 1584,
+        targetHeight: 396,
+        fitMode: 'fit',
+        safeAreaNote: 'Bottom-left covered by avatar.',
+      });
+    assert.equal(okRes.status, 200);
+    const result = okRes.body.data.result;
+    assert.deepEqual(result.prominentElementIds, ['el-title-1', 'el-img-1']);
+    assert.deepEqual(result.hideDecorativeIds, ['el-sticker-1']);
+    assert.equal(result.textResizeSuggestions.length, 1);
+    assert.equal(result.textResizeSuggestions[0].elementId, 'el-title-1');
+    assert.equal(result.textResizeSuggestions[0].label, 'Main Headline');
+    assert.equal(result.repositionSuggestions.length, 1);
+    assert.equal(result.repositionSuggestions[0].xPct, 0.05);
+    assert.equal(result.repositionSuggestions[0].yPct, 0.95);
+
+    // 6. Malformed out-of-range scaleMultiplier rejected with 502
+    clearAiCacheForTests();
+    setAiProviderForTests(
+      makeMockProvider(async () => ({
+        provider: 'openrouter',
+        model: 'mock/resize-bad',
+        usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+        data: {
+          summary: 'Bad scale',
+          textResizeSuggestions: [
+            { elementId: 'el-title-1', scaleMultiplier: 4.5, reason: 'Too large' },
+          ],
+        },
+      }))
+    );
+    const badScale = await request(app)
+      .post('/api/v1/ai/resize-recommendations')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        boardId: boardIdA,
+        platform: 'LinkedIn',
+        format: 'Profile banner',
+        targetWidth: 1584,
+        targetHeight: 396,
+        fitMode: 'fit',
+      });
+    assert.equal(badScale.status, 502);
+  });
 });
